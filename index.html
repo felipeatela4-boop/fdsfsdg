@@ -1,0 +1,1935 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Batalla Naval Futbolera</title>
+  <!-- Google Fonts: Tipografía Pixel Retro & Broadcast -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg-navy: #071936;
+      --bg-navy-light: #0b2349;
+      --panel-dark: #051024;
+      --gold: #f5c518;
+      --gold-dim: #9a7d12;
+      --cyan-text: #4cc9f0;
+      --led-green: #39ff14;
+      --led-red: #ff3131;
+      --board-blue: #2374b5;
+      --board-border: #38a3f5;
+      --board-rim: #164e80;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background-color: var(--bg-navy);
+      background-image: repeating-linear-gradient(
+        -35deg,
+        rgba(255, 255, 255, 0.025) 0px,
+        rgba(255, 255, 255, 0.025) 60px,
+        transparent 60px,
+        transparent 130px
+      );
+      color: #ffffff;
+      font-family: 'Chakra Petch', sans-serif;
+      overflow-x: hidden;
+    }
+
+    .font-pixel {
+      font-family: 'Press Start 2P', monospace;
+      line-height: 1.4;
+    }
+
+    .font-led {
+      font-family: 'VT323', monospace;
+    }
+
+    /* Marcos estilo Broadcast / Arcade */
+    .tv-box {
+      background-color: var(--panel-dark);
+      border: 3px solid var(--gold);
+      box-shadow: 0 8px 25px rgba(0, 0, 0, 0.65), inset 0 0 12px rgba(245, 197, 24, 0.12);
+    }
+
+    .tv-box-subtle {
+      background-color: rgba(5, 16, 36, 0.92);
+      border: 2px solid var(--gold-dim);
+    }
+
+    .double-gold-border {
+      background-color: #061229;
+      border: 4px solid var(--gold);
+      outline: 2px solid #000;
+      box-shadow: 0 0 0 6px #061229, 0 0 0 8px var(--gold-dim), 0 20px 50px rgba(0,0,0,0.9);
+    }
+
+    /* Reloj LED */
+    .led-clock {
+      color: var(--led-green);
+      text-shadow: 0 0 8px rgba(57, 255, 20, 0.8), 0 0 18px rgba(57, 255, 20, 0.4);
+    }
+    .led-clock.danger {
+      color: var(--led-red);
+      text-shadow: 0 0 10px rgba(255, 49, 49, 0.9), 0 0 22px rgba(255, 49, 49, 0.5);
+      animation: pulseAlert 0.8s infinite alternate;
+    }
+
+    @keyframes pulseAlert {
+      from { transform: scale(1); }
+      to { transform: scale(1.05); }
+    }
+
+    /* Tablero 3D Isométrico Ligero (Estilo capturas) */
+    .board-perspective-wrapper {
+      perspective: 950px;
+      padding: 12px 0 20px 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .board-3d {
+      transform: rotateX(22deg);
+      transform-style: preserve-3d;
+      background: var(--board-border);
+      padding: 10px;
+      border-radius: 6px;
+      box-shadow:
+        0 10px 0 var(--board-rim),
+        0 18px 30px rgba(0, 0, 0, 0.75);
+      transition: transform 0.3s ease;
+    }
+
+    @media (max-width: 640px) {
+      .board-3d {
+        transform: rotateX(12deg);
+        padding: 6px;
+      }
+    }
+
+    .grid-cell {
+      background: linear-gradient(145deg, #277ec4, #1e68a6);
+      border: 1px solid #134673;
+      position: relative;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.1s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .grid-cell:hover:not(.cell-disabled) {
+      background: #469be0;
+      box-shadow: inset 0 0 10px rgba(255, 255, 255, 0.5);
+      z-index: 10;
+    }
+
+    .grid-cell .coord-tooltip {
+      display: none;
+      position: absolute;
+      bottom: 4px;
+      right: 4px;
+      background: var(--gold);
+      color: #000;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 9px;
+      padding: 2px 4px;
+      border: 1px solid #000;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .grid-cell:hover:not(.cell-disabled) .coord-tooltip {
+      display: block;
+    }
+
+    /* Estados de casilla */
+    .cell-water {
+      background: #174b78 !important;
+      cursor: default;
+    }
+
+    .cell-in-progress {
+      background: linear-gradient(145deg, #2b75b3, #1c5587) !important;
+      box-shadow: inset 0 0 12px rgba(245, 197, 24, 0.55);
+    }
+
+    .cell-sunk {
+      background: linear-gradient(145deg, #1b4e78, #123654) !important;
+      cursor: default;
+    }
+
+    .cell-defended {
+      background: linear-gradient(145deg, #4a1c24, #2e1015) !important;
+      cursor: default;
+    }
+
+    /* Botones Retro */
+    .btn-gold {
+      background: var(--gold);
+      color: #051024;
+      font-family: 'Press Start 2P', monospace;
+      border: 2px solid #000;
+      box-shadow: 0 4px 0 #8f7108;
+      transition: all 0.1s ease;
+    }
+    .btn-gold:hover:not(:disabled) {
+      background: #ffd633;
+      transform: translateY(-1px);
+    }
+    .btn-gold:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #8f7108;
+    }
+    .btn-gold:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-dark {
+      background: #091d3e;
+      color: #fff;
+      border: 2px solid var(--gold);
+      font-family: 'Press Start 2P', monospace;
+      transition: all 0.15s ease;
+    }
+    .btn-dark:hover:not(:disabled) {
+      background: #113063;
+      border-color: #ffe066;
+    }
+
+    /* Animación Banner Gigante (Captura 3) */
+    @keyframes bannerPop {
+      0% { transform: scale(0.7); opacity: 0; }
+      70% { transform: scale(1.04); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-banner {
+      animation: bannerPop 0.28s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
+    }
+
+    /* Scrollbar discreta */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #051024;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--gold-dim);
+      border-radius: 3px;
+    }
+  </style>
+</head>
+<body class="flex flex-col items-center justify-between p-2 sm:p-4">
+
+  <!-- ==================== PANTALLA 1: CONFIGURACIÓN INICIAL ==================== -->
+  <div id="screen-setup" class="w-full max-w-4xl my-auto">
+    <div class="tv-box p-5 sm:p-8 rounded-lg">
+      <!-- Título Broadcast -->
+      <div class="text-center border-b-2 border-[#f5c518]/40 pb-5 mb-6">
+        <div class="inline-block bg-[#f5c518] text-[#051024] font-pixel text-[10px] sm:text-xs px-3 py-1 mb-3">
+          EDICIÓN STREAM &amp; MESA • 2 JUGADORES
+        </div>
+        <h1 class="font-pixel text-xl sm:text-3xl md:text-4xl text-white tracking-wider drop-shadow-[0_4px_0_#000]">
+          BATALLA NAVAL <span class="text-[#f5c518]">FUTBOLERA</span>
+        </h1>
+        <p class="text-[#4cc9f0] text-sm sm:text-base mt-2 font-semibold">
+          Ubicá tu flota de 12 barcos, dispará al radar rival y ganá los duelos de fútbol para hundirlos.
+        </p>
+      </div>
+
+      <!-- Formulario de Jugadores y Relojes -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+        <!-- Nombres -->
+        <div class="tv-box-subtle p-4 rounded">
+          <h2 class="font-pixel text-xs text-[#f5c518] mb-4">1. EQUIPOS / JUGADORES</h2>
+          <div class="space-y-4">
+            <div>
+              <label class="block text-xs uppercase tracking-wider text-[#4cc9f0] mb-1 font-bold">Jugador 1 (Local)</label>
+              <input id="input-p1" type="text" maxlength="16" value="JUGADOR 1"
+                class="w-full bg-[#030a17] border-2 border-[#4cc9f0] text-white font-pixel text-xs sm:text-sm px-3 py-3 rounded focus:outline-none focus:border-[#f5c518]" />
+            </div>
+            <div>
+              <label class="block text-xs uppercase tracking-wider text-[#f5c518] mb-1 font-bold">Jugador 2 (Visitante)</label>
+              <input id="input-p2" type="text" maxlength="16" value="JUGADOR 2"
+                class="w-full bg-[#030a17] border-2 border-[#f5c518] text-white font-pixel text-xs sm:text-sm px-3 py-3 rounded focus:outline-none focus:border-[#4cc9f0]" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Tiempos -->
+        <div class="tv-box-subtle p-4 rounded">
+          <h2 class="font-pixel text-xs text-[#f5c518] mb-4">2. RELOJES DEL PARTIDO</h2>
+          <div class="space-y-4">
+            <div>
+              <label class="block text-xs uppercase tracking-wider text-gray-300 mb-1 font-bold">Duración Total del Partido</label>
+              <select id="select-match-time"
+                class="w-full bg-[#030a17] border-2 border-[#f5c518]/70 text-[#39ff14] font-pixel text-xs px-3 py-3 rounded focus:outline-none">
+                <option value="480">08:00 MINUTOS (RÁPIDO)</option>
+                <option value="720" selected>12:00 MINUTOS (CLÁSICO)</option>
+                <option value="900">15:00 MINUTOS (ESTÁNDAR)</option>
+                <option value="1500">25:00 MINUTOS (LARGO)</option>
+                <option value="2400">40:00 MINUTOS (MODO STREAM)</option>
+                <option value="0">SIN RELOJ (HASTA RESOLVER)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs uppercase tracking-wider text-gray-300 mb-1 font-bold">Reloj por Consigna / Reto</label>
+              <select id="select-question-time"
+                class="w-full bg-[#030a17] border-2 border-[#f5c518]/70 text-white font-pixel text-xs px-3 py-3 rounded focus:outline-none">
+                <option value="0" selected>DESACTIVADO (DEBATE LIBRE)</option>
+                <option value="20">20 SEGUNDOS (PICANTE)</option>
+                <option value="30">30 SEGUNDOS (NORMAL)</option>
+                <option value="45">45 SEGUNDOS (TÁCTICO)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Resumen de Flota y Reglas -->
+      <div class="tv-box-subtle p-4 rounded mb-6">
+        <h2 class="font-pixel text-xs text-[#f5c518] mb-3">3. FLOTA OFICIAL (12 BARCOS) Y PUNTUACIÓN</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <div class="bg-[#081b3b] border border-[#4cc9f0]/40 p-3 rounded flex flex-col justify-between">
+            <div class="flex items-center justify-between mb-1">
+              <span class="font-pixel text-[10px] text-[#4cc9f0]">6x CHICO</span>
+              <span class="bg-[#f5c518] text-black font-bold px-1.5 py-0.5 rounded text-[11px]">1 PASO</span>
+            </div>
+            <p class="text-gray-300">Hundir: <strong class="text-[#39ff14]">+2 PTS</strong> | Defender: <strong class="text-red-400">+1 PT</strong></p>
+          </div>
+
+          <div class="bg-[#081b3b] border border-[#4cc9f0]/40 p-3 rounded flex flex-col justify-between">
+            <div class="flex items-center justify-between mb-1">
+              <span class="font-pixel text-[10px] text-[#4cc9f0]">4x MEDIANO</span>
+              <span class="bg-[#f5c518] text-black font-bold px-1.5 py-0.5 rounded text-[11px]">2 PASOS</span>
+            </div>
+            <p class="text-gray-300">Hundir: <strong class="text-[#39ff14]">+4 PTS</strong> | Defender: <strong class="text-red-400">+2 PTS</strong></p>
+          </div>
+
+          <div class="bg-[#081b3b] border border-[#f5c518] p-3 rounded flex flex-col justify-between">
+            <div class="flex items-center justify-between mb-1">
+              <span class="font-pixel text-[10px] text-[#f5c518]">2x GRANDE</span>
+              <span class="bg-[#f5c518] text-black font-bold px-1.5 py-0.5 rounded text-[11px]">3 PASOS</span>
+            </div>
+            <p class="text-gray-300">Hundir: <strong class="text-[#39ff14]">+6 PTS</strong> | Defender: <strong class="text-red-400">+3 PTS</strong></p>
+          </div>
+        </div>
+        <p class="text-[12px] text-gray-300 mt-3 leading-relaxed">
+          <span class="text-[#f5c518] font-bold">REGLA CLAVE:</span> En barcos Medianos y Grandes, <span class="underline">el progreso acertado (1/2, 1/3, 2/3) queda guardado</span> si fallás. Cada barco resiste hasta <strong>3 fallos</strong> antes de quedar <strong>DEFENDIDO</strong> por el rival.
+        </p>
+      </div>
+
+      <div class="text-center">
+        <button onclick="startSetupPhase()" class="btn-gold text-xs sm:text-sm px-8 py-4 rounded cursor-pointer">
+          ARMAR FLOTAS &gt;&gt;
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PANTALLA 2: ARMADO DE FLOTA ==================== -->
+  <div id="screen-placement" class="hidden w-full max-w-5xl my-auto">
+    <div class="tv-box p-4 sm:p-6 rounded-lg">
+      <!-- Encabezado Armado -->
+      <div class="flex flex-col sm:flex-row items-center justify-between border-b-2 border-[#f5c518]/40 pb-4 mb-5 gap-3">
+        <div>
+          <span class="font-pixel text-[10px] text-[#f5c518] block mb-1">FASE DE PREPARACIÓN SECRETA</span>
+          <h2 class="font-pixel text-base sm:text-xl text-[#4cc9f0]" id="placement-player-title">FLOTA DE JUGADOR 1</h2>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="toggleOrientation()" id="btn-orientation" class="btn-dark text-[10px] px-3 py-2.5 rounded cursor-pointer">
+            ORIENTACIÓN: HORIZONTAL ➡
+          </button>
+          <button onclick="randomizeFleet()" class="btn-dark text-[10px] px-3 py-2.5 rounded cursor-pointer">
+            🎲 ALEATORIA
+          </button>
+          <button onclick="clearFleet()" class="btn-dark text-[10px] px-3 py-2.5 rounded cursor-pointer border-red-400 text-red-300">
+            🗑️ LIMPIAR
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+        <!-- Selector de Barcos -->
+        <div class="lg:col-span-5 space-y-3">
+          <p class="text-xs text-gray-300 mb-2">
+            Elegí un tipo de barco y tocá la grilla para ubicarlo (o tocá un barco ya puesto para quitarlo):
+          </p>
+
+          <!-- Barco Grande -->
+          <div onclick="selectShipType('grande')" id="selector-grande"
+            class="cursor-pointer p-3 rounded border-2 border-[#f5c518] bg-[#0a224a] flex items-center justify-between transition">
+            <div>
+              <div class="font-pixel text-xs text-[#f5c518]">BARCO GRANDE (3 CASILLAS)</div>
+              <div class="text-xs text-gray-300 mt-1">3 pasos para hundir • Vale +6 pts</div>
+            </div>
+            <div class="text-right">
+              <span id="count-grande" class="font-pixel text-sm text-white">0/2</span>
+              <div class="flex gap-1 mt-1 justify-end">
+                <span class="w-4 h-3 bg-white border border-black inline-block"></span>
+                <span class="w-4 h-3 bg-white border border-black inline-block"></span>
+                <span class="w-4 h-3 bg-white border border-black inline-block"></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Barco Mediano -->
+          <div onclick="selectShipType('mediano')" id="selector-mediano"
+            class="cursor-pointer p-3 rounded border-2 border-gray-600 bg-[#06152e] flex items-center justify-between transition">
+            <div>
+              <div class="font-pixel text-xs text-[#4cc9f0]">BARCO MEDIANO (2 CASILLAS)</div>
+              <div class="text-xs text-gray-300 mt-1">2 pasos para hundir • Vale +4 pts</div>
+            </div>
+            <div class="text-right">
+              <span id="count-mediano" class="font-pixel text-sm text-white">0/4</span>
+              <div class="flex gap-1 mt-1 justify-end">
+                <span class="w-4 h-3 bg-white border border-black inline-block"></span>
+                <span class="w-4 h-3 bg-white border border-black inline-block"></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Barco Chico -->
+          <div onclick="selectShipType('chico')" id="selector-chico"
+            class="cursor-pointer p-3 rounded border-2 border-gray-600 bg-[#06152e] flex items-center justify-between transition">
+            <div>
+              <div class="font-pixel text-xs text-gray-200">BARCO CHICO (1 CASILLA)</div>
+              <div class="text-xs text-gray-300 mt-1">1 paso para hundir • Vale +2 pts</div>
+            </div>
+            <div class="text-right">
+              <span id="count-chico" class="font-pixel text-sm text-white">0/6</span>
+              <div class="flex gap-1 mt-1 justify-end">
+                <span class="w-4 h-3 bg-white border border-black inline-block"></span>
+              </div>
+            </div>
+          </div>
+
+          <div id="placement-msg" class="text-xs text-red-400 font-bold h-5"></div>
+
+          <button id="btn-confirm-fleet" onclick="confirmFleet()" disabled
+            class="btn-gold w-full py-4 text-xs rounded cursor-pointer mt-2">
+            CONFIRMAR FLOTA (0/12)
+          </button>
+        </div>
+
+        <!-- Grilla de Armado 6x8 -->
+        <div class="lg:col-span-7 flex flex-col items-center">
+          <div class="board-perspective-wrapper w-full">
+            <div class="board-3d">
+              <!-- Coordenadas superiores A-F -->
+              <div class="grid grid-cols-7 mb-1 text-center font-pixel text-[10px] sm:text-xs text-[#f5c518]">
+                <div></div>
+                <div>A</div><div>B</div><div>C</div><div>D</div><div>E</div><div>F</div>
+              </div>
+              <!-- Filas 1-8 + Celdas -->
+              <div id="placement-grid" class="grid grid-cols-7 gap-0.5">
+                <!-- Generado dinámicamente -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CORTINA DE PRIVACIDAD ==================== -->
+  <div id="screen-curtain" class="hidden fixed inset-0 z-50 bg-[#040d1f] flex flex-col items-center justify-center p-6 text-center">
+    <div class="double-gold-border max-w-lg w-full p-8 rounded">
+      <div class="text-4xl mb-4">🙈⚽🛡️</div>
+      <h2 id="curtain-title" class="font-pixel text-base sm:text-xl text-[#f5c518] mb-4">
+        CAMBIO DE JUGADOR
+      </h2>
+      <p id="curtain-subtitle" class="text-gray-200 text-sm sm:text-base mb-8 leading-relaxed">
+        Pasale el dispositivo o la pantalla a tu rival sin que mire la disposición anterior.
+      </p>
+      <button id="curtain-btn" onclick="dismissCurtain()" class="btn-gold text-xs sm:text-sm px-6 py-4 rounded cursor-pointer w-full">
+        ESTOY LISTO • CONTINUAR
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== PANTALLA 3: JUEGO PRINCIPAL ==================== -->
+  <div id="screen-game" class="hidden w-full max-w-6xl flex flex-col gap-3">
+    
+    <!-- MARCADOR SUPERIOR ESTILO STREAM / TV (CAPTURAS 1 Y 3) -->
+    <div class="grid grid-cols-12 gap-2 items-stretch">
+      <!-- Jugador 1 -->
+      <div id="scoreboard-p1" class="col-span-5 tv-box px-3 py-2 sm:px-5 sm:py-3 flex items-center justify-between transition-all">
+        <div class="truncate pr-2">
+          <div id="hud-p1-name" class="font-pixel text-xs sm:text-lg text-[#4cc9f0] truncate">JUGADOR 1</div>
+          <div id="hud-p1-sunk" class="text-xs sm:text-sm text-gray-300 mt-1 font-semibold">Hundidos 0/12</div>
+        </div>
+        <div id="hud-p1-score" class="font-pixel text-xl sm:text-3xl text-[#f5c518]">0</div>
+      </div>
+
+      <!-- Reloj Central LED -->
+      <div class="col-span-2 tv-box px-1 py-2 flex flex-col items-center justify-center text-center">
+        <div id="hud-clock" class="led-clock font-led text-2xl sm:text-4xl md:text-5xl tracking-wider leading-none">12:00</div>
+        <div id="hud-turn-label" class="font-pixel text-[7px] sm:text-[9px] text-white mt-1 uppercase truncate max-w-full px-1">
+          TURNO DE J1
+        </div>
+      </div>
+
+      <!-- Jugador 2 -->
+      <div id="scoreboard-p2" class="col-span-5 tv-box px-3 py-2 sm:px-5 sm:py-3 flex items-center justify-between transition-all">
+        <div id="hud-p2-score" class="font-pixel text-xl sm:text-3xl text-[#f5c518]">0</div>
+        <div class="text-right truncate pl-2">
+          <div id="hud-p2-name" class="font-pixel text-xs sm:text-lg text-[#f5c518] truncate">JUGADOR 2</div>
+          <div id="hud-p2-sunk" class="text-xs sm:text-sm text-gray-300 mt-1 font-semibold">Hundidos 0/12</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BANNER DE ESTADO DE TURNO Y CONTROLES RÁPIDOS -->
+    <div class="flex flex-col sm:flex-row items-center justify-between gap-2">
+      <div class="tv-box-subtle px-4 py-2 text-center sm:text-left flex-1 w-full">
+        <span id="turn-banner-text" class="font-pixel text-[10px] sm:text-xs tracking-wide">
+          AGUAS DE <span class="text-[#4cc9f0]">JUGADOR 2</span> • DISPARA <span class="text-[#f5c518]">JUGADOR 1</span>
+        </span>
+      </div>
+      <div class="flex gap-2 w-full sm:w-auto justify-center">
+        <button onclick="toggleOwnFleetModal()" class="btn-dark text-[9px] sm:text-[10px] px-3 py-2 rounded cursor-pointer">
+          👁️ MI FLOTA
+        </button>
+        <button onclick="openTurnCurtain()" class="btn-dark text-[9px] sm:text-[10px] px-3 py-2 rounded cursor-pointer">
+          🙈 CORTINA
+        </button>
+        <button onclick="confirmEndMatch()" class="btn-dark text-[9px] sm:text-[10px] px-3 py-2 rounded cursor-pointer border-red-500 text-red-300">
+          🏁 FIN
+        </button>
+      </div>
+    </div>
+
+    <!-- ÁREA CENTRAL: TABLERO DE ATAQUE 3D -->
+    <div class="relative flex flex-col items-center justify-center">
+      <div class="board-perspective-wrapper w-full">
+        <div class="board-3d">
+          <!-- Letras A - F -->
+          <div class="grid grid-cols-7 mb-1 text-center font-pixel text-xs sm:text-sm text-[#f5c518]">
+            <div></div>
+            <div>A</div><div>B</div><div>C</div><div>D</div><div>E</div><div>F</div>
+          </div>
+          <!-- Grilla 6x8 -->
+          <div id="attack-grid" class="grid grid-cols-7 gap-0.5">
+            <!-- Celdas dinámicas -->
+          </div>
+        </div>
+      </div>
+
+      <!-- BARRA INFERIOR DE SILUETAS DE LOS 12 BARCOS (COMO EN LAS FOTOS) -->
+      <div class="mt-1 mb-2 flex flex-col items-center">
+        <div id="ships-status-bar" class="flex items-center gap-1.5 bg-[#051024]/80 px-3 py-2 rounded border border-[#f5c518]/40">
+          <!-- 12 bloques generados dinámicamente (2 grandes, 4 medianos, 6 chicos) -->
+        </div>
+        <span class="text-[10px] text-gray-400 mt-1">
+          Flota enemiga: <span class="text-gray-300">■ Pendiente</span> • <span class="text-[#f5c518]">■ En curso</span> • <span class="text-[#39ff14]">■ Hundido</span> • <span class="text-red-500">■ Defendido</span>
+        </span>
+      </div>
+
+      <!-- BANNER GIGANTE DE RESULTADO INMEDIATO (ESTILO CAPTURA 3) -->
+      <div id="result-banner" class="hidden fixed inset-0 z-40 pointer-events-none flex items-center justify-center p-4">
+        <div id="result-banner-box" class="animate-banner bg-[#040b18] border-4 border-[#f5c518] px-6 py-5 sm:px-12 sm:py-7 shadow-[0_0_50px_rgba(0,0,0,0.95)] text-center max-w-3xl">
+          <div id="result-banner-text" class="font-pixel text-base sm:text-2xl md:text-3xl text-[#f5c518] tracking-wider">
+            ¡FALLASTE! QUEDAN 2 INTENTOS
+          </div>
+          <div id="result-banner-sub" class="text-xs sm:text-sm text-white mt-2 font-bold"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PANEL INFERIOR: ESTADÍSTICAS E HISTORIAL CRONOLÓGICO -->
+    <div class="grid grid-cols-1 md:grid-cols-12 gap-3 mt-1">
+      <!-- Estadísticas -->
+      <div class="md:col-span-5 tv-box-subtle p-3 rounded">
+        <h3 class="font-pixel text-[10px] text-[#f5c518] mb-2">ESTADÍSTICAS DEL PARTIDO</h3>
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div class="bg-[#081b3b] p-2 rounded">
+            <div id="stat-p1-title" class="font-bold text-[#4cc9f0] truncate">JUGADOR 1</div>
+            <div class="text-gray-300 mt-1">Hundidos: <span id="stat-p1-sunk" class="text-[#39ff14] font-bold">0</span></div>
+            <div class="text-gray-300">Defendidos: <span id="stat-p1-def" class="text-red-400 font-bold">0</span></div>
+            <div class="text-gray-300">Disparos Agua: <span id="stat-p1-water" class="text-white font-bold">0</span></div>
+          </div>
+          <div class="bg-[#081b3b] p-2 rounded">
+            <div id="stat-p2-title" class="font-bold text-[#f5c518] truncate">JUGADOR 2</div>
+            <div class="text-gray-300 mt-1">Hundidos: <span id="stat-p2-sunk" class="text-[#39ff14] font-bold">0</span></div>
+            <div class="text-gray-300">Defendidos: <span id="stat-p2-def" class="text-red-400 font-bold">0</span></div>
+            <div class="text-gray-300">Disparos Agua: <span id="stat-p2-water" class="text-white font-bold">0</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Historial -->
+      <div class="md:col-span-7 tv-box-subtle p-3 rounded flex flex-col">
+        <h3 class="font-pixel text-[10px] text-[#f5c518] mb-2">REGISTRO DE JUGADAS (EN VIVO)</h3>
+        <div id="match-log" class="flex-1 max-h-28 overflow-y-auto space-y-1 text-xs pr-1 font-mono">
+          <div class="text-gray-400">Esperando el primer disparo...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 4: RETOS Y APROXIMADOS (ESTILO CAPTURA 2) ==================== -->
+  <div id="modal-challenge" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+    <div class="double-gold-border w-full max-w-3xl p-4 sm:p-7 rounded relative my-auto">
+      
+      <!-- Encabezado Superior (Ej: BARCO MEDIANO DE CUMPLAÑERO • INTENTO 1 DE 3 • COBRITA INTENTA HUNDIRLO) -->
+      <div class="border-b border-[#f5c518]/40 pb-3 mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div id="challenge-header-info" class="font-pixel text-[9px] sm:text-[11px] text-[#f5c518] leading-relaxed">
+          BARCO GRANDE DE RIVAL • INTENTO 1 DE 3 • ATACANTE INTENTA HUNDIRLO
+        </div>
+        <!-- Reloj de pregunta si está activo -->
+        <div id="question-timer-badge" class="hidden bg-red-900/80 border border-red-400 px-3 py-1 rounded font-pixel text-xs text-white shrink-0">
+          ⏱️ <span id="question-timer-sec">30</span>s
+        </div>
+      </div>
+
+      <!-- Barra de Progreso Visual de Pasos del Barco -->
+      <div class="mb-5 bg-[#030a17] p-3 rounded border border-gray-700">
+        <div class="flex justify-between items-center text-xs mb-1.5">
+          <span class="text-gray-300 font-bold">PROGRESO DEL BARCO: <span id="challenge-step-label" class="text-[#f5c518]">PASO 1 DE 3</span></span>
+          <span id="challenge-points-label" class="text-[#39ff14] font-bold">EN JUEGO: +6 PTS</span>
+        </div>
+        <div id="challenge-progress-bars" class="grid grid-cols-3 gap-2 h-3">
+          <!-- Bloques dinámicos -->
+        </div>
+      </div>
+
+      <!-- Título de la Modalidad -->
+      <div class="text-center mb-4">
+        <h3 id="challenge-mode-title" class="font-pixel text-base sm:text-2xl text-[#f5c518] tracking-wide">
+          APROXIMADO FUTBOLERO
+        </h3>
+        <p id="challenge-mode-subtitle" class="text-xs sm:text-sm text-gray-300 mt-1">
+          Escriban los dos su número (queda oculto) y toquen LISTO
+        </p>
+      </div>
+
+      <!-- Cuerpo Dinámico del Reto -->
+          <div id="challenge-body" class="my-4">
+        <!-- Se inyecta según tipo de pregunta -->
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: VER MI FLOTA (OCULTO POR DEFECTO) ==================== -->
+  <div id="modal-own-fleet" class="hidden fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+    <div class="tv-box max-w-lg w-full p-5 rounded">
+      <div class="flex justify-between items-center border-b border-[#f5c518]/40 pb-3 mb-4">
+        <h3 id="own-fleet-title" class="font-pixel text-xs sm:text-sm text-[#4cc9f0]">TU FLOTA DEFENSIVA</h3>
+        <button onclick="toggleOwnFleetModal()" class="btn-dark text-[10px] px-3 py-1.5 rounded cursor-pointer">CERRAR ✖</button>
+      </div>
+      <div class="flex justify-center">
+        <div class="bg-[#1b5a91] p-2 rounded border-2 border-[#38a3f5]">
+          <div class="grid grid-cols-7 mb-1 text-center font-pixel text-[10px] text-[#f5c518]">
+            <div></div><div>A</div><div>B</div><div>C</div><div>D</div><div>E</div><div>F</div>
+          </div>
+          <div id="own-fleet-grid" class="grid grid-cols-7 gap-0.5"></div>
+        </div>
+      </div>
+      <div class="flex justify-center gap-4 text-xs mt-4 text-gray-300">
+        <span>⬜ Barco intacto</span>
+        <span>🟨 En curso</span>
+        <span>🟩 Hundido</span>
+        <span>🟥 Defendido</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PANTALLA 5: FINAL DEL PARTIDO ==================== -->
+  <div id="screen-gameover" class="hidden w-full max-w-3xl my-auto">
+    <div class="double-gold-border p-6 sm:p-10 rounded text-center">
+      <div class="inline-block bg-[#f5c518] text-black font-pixel text-[10px] sm:text-xs px-3 py-1 mb-3" id="gameover-reason">
+        FIN DEL PARTIDO
+      </div>
+      <h2 id="gameover-winner" class="font-pixel text-xl sm:text-3xl text-[#39ff14] mb-6 drop-shadow-[0_3px_0_#000]">
+        ¡GANADOR: JUGADOR 1!
+      </h2>
+
+      <!-- Marcador Final -->
+      <div class="grid grid-cols-2 gap-4 mb-6">
+        <div class="tv-box p-4 rounded">
+          <div id="final-p1-name" class="font-pixel text-xs sm:text-base text-[#4cc9f0] mb-2">JUGADOR 1</div>
+          <div id="final-p1-score" class="font-pixel text-3xl sm:text-5xl text-[#f5c518] mb-2">0</div>
+          <div id="final-p1-stats" class="text-xs text-gray-300">Hundidos: 0 | Defendidos: 0</div>
+        </div>
+        <div class="tv-box p-4 rounded">
+          <div id="final-p2-name" class="font-pixel text-xs sm:text-base text-[#f5c518] mb-2">JUGADOR 2</div>
+          <div id="final-p2-score" class="font-pixel text-3xl sm:text-5xl text-[#f5c518] mb-2">0</div>
+          <div id="final-p2-stats" class="text-xs text-gray-300">Hundidos: 0 | Defendidos: 0</div>
+        </div>
+      </div>
+
+      <button onclick="resetToSetup()" class="btn-gold text-xs sm:text-sm px-8 py-4 rounded cursor-pointer">
+        🔄 JUGAR REVANCHA
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /* ==========================================================================
+       BANCO DE CONSIGNAS FUTBOLERAS — NIVEL EXTREMÍSIMO / ENFERMO DEL FÚTBOL
+       (Incluye curva interna silenciosa: J1 recibe mezcla algo más abordable)
+       ========================================================================== */
+    const QUESTIONS_BANK = [
+      // ==================== APROXIMADOS FUTBOLEROS (20) ====================
+      {
+        type: 'aproximado',
+        tier: 'hard',
+        playerTag: 'W. SALIBA',
+        shirtColor: '#ef4444',
+        prompt: 'Partidos oficiales jugados por William Saliba en clubes europeos hasta diciembre de 2024',
+        answer: 185,
+        unit: 'partidos',
+        hint: 'Saint-Étienne (36), Niza (22), Marsella (52) y Arsenal (75+)'
+      },
+      {
+        type: 'aproximado',
+        tier: 'hard',
+        playerTag: 'M. PALERMO',
+        shirtColor: '#1d4ed8',
+        prompt: 'Goles oficiales convertidos por Martín Palermo con la camiseta de Boca Juniors',
+        answer: 236,
+        unit: 'goles',
+        hint: 'En 404 partidos oficiales entre sus dos ciclos en el Xeneize'
+      },
+      {
+        type: 'aproximado',
+        tier: 'hard',
+        playerTag: 'A. LABRUNA',
+        shirtColor: '#dc2626',
+        prompt: 'Goles oficiales de Ángel Labruna en River Plate sumando torneos locales e internacionales',
+        answer: 317,
+        unit: 'goles',
+        hint: 'Máximo goleador histórico de River Plate'
+      },
+      {
+        type: 'aproximado',
+        tier: 'hard',
+        playerTag: 'R. BOCHINI',
+        shirtColor: '#b91c1c',
+        prompt: 'Partidos oficiales jugados por Ricardo Enrique Bochini en toda su carrera (todos en Independiente)',
+        answer: 714,
+        unit: 'partidos',
+        hint: 'Disputó 19 temporadas consecutivas en Avellaneda (1972-1991)'
+      },
+      {
+        type: 'aproximado',
+        tier: 'hard',
+        playerTag: 'J. RIQUELME',
+        shirtColor: '#1e40af',
+        prompt: 'Partidos oficiales disputados por Juan Román Riquelme en Villarreal (2003-2007)',
+        answer: 143,
+        unit: 'partidos',
+        hint: 'Marcó 45 goles en el Submarino Amarillo'
+      },
+      {
+        type: 'aproximado',
+        tier: 'hard',
+        playerTag: 'M. GALLARDO',
+        shirtColor: '#ffffff',
+        prompt: 'Partidos oficiales dirigidos por Marcelo Gallardo en su primer ciclo como DT de River (2014-2022)',
+        answer: 424,
+        unit: 'partidos',
+        hint: 'Ganó 14 títulos oficiales en esos 8 años y medio'
+      },
+      {
+        type: 'aproximado',
+        tier: 'hard',
+        playerTag: 'C. BIANCHI',
+        shirtColor: '#1d4ed8',
+        prompt: 'Partidos oficiales dirigidos por Carlos Bianchi sumando sus tres ciclos como DT de Boca Juniors',
+        answer: 349,
+        unit: 'partidos',
+        hint: '1998-2001, 2003-2004 y 2013-2014'
+      },
+      {
+        type: 'aproximado',
+        tier: 'hard',
+        playerTag: 'R. ROGERIO',
+        shirtColor: '#991b1b',
+        prompt: 'Goles oficiales convertidos por el arquero Rogério Ceni en toda su carrera con el São Paulo',
+        answer: 131,
+        unit: 'goles',
+        hint: '61 de tiro libre, 69 de penal y 1 de jugada en movimiento'
+      },
+      {
+        type: 'aproximado',
+        tier: 'hard',
+        playerTag: 'J. CHILAVERT',
+        shirtColor: '#1e3a8a',
+        prompt: 'Goles oficiales convertidos por José Luis Chilavert con la camiseta de Vélez Sarsfield',
+        answer: 48,
+        unit: 'goles',
+        hint: 'En total hizo 67 en su carrera contando selecciones y otros clubes'
+      },
+      {
+        type: 'aproximado',
+        tier: 'hard',
+        playerTag: 'A. ARSENIO',
+        shirtColor: '#dc2626',
+        prompt: 'Goles de Arsenio Erico en el fútbol argentino (record absoluto de Primera División)',
+        answer: 295,
+        unit: 'goles',
+        hint: '293 en Independiente y 2 en Huracán'
+      },
+      {
+        type: 'aproximado',
+        tier: 'hard',
+        playerTag: 'D. SIMEONE',
+        shirtColor: '#b91c1c',
+        prompt: 'Partidos oficiales dirigidos por Diego Simeone en el Atlético de Madrid hasta diciembre de 2024',
+        answer: 705,
+        unit: 'partidos',
+        hint: 'Superó ampliamente el récord de Luis Aragonés en el banco colchonero'
+      },
+      {
+        type: 'aproximado',
+        tier: 'hard',
+        playerTag: 'G. BATISTUTA',
+        shirtColor: '#7e22ce',
+        prompt: 'Goles oficiales de Gabriel Omar Batistuta con la camiseta de la Fiorentina (1991-2000)',
+        answer: 207,
+        unit: 'goles',
+        hint: 'En 332 partidos oficiales con la Viola'
+      },
+      {
+        type: 'aproximado',
+        tier: 'hard',
+        playerTag: 'Z. IBRAHIMOVIC',
+        shirtColor: '#0369a1',
+        prompt: 'Goles oficiales de Zlatan Ibrahimović en toda su carrera profesional (clubes + Suecia)',
+        answer: 573,
+        unit: 'goles',
+        hint: '511 en clubes y 62 en la selección sueca'
+      },
+      {
+        type: 'aproximado',
+        tier: 'hard',
+        playerTag: 'D. FORLÁN',
+        shirtColor: '#38bdf8',
+        prompt: 'Partidos internacionales jugados por Diego Forlán con la Selección Mayor de Uruguay',
+        answer: 112,
+        unit: 'partidos',
+        hint: 'Anotó 36 goles con la Celeste entre 2002 y 2014'
+      },
+      {
+        type: 'aproximado',
+        tier: 'hard',
+        playerTag: 'C. CARLOS',
+        shirtColor: '#15803d',
+        prompt: 'Minuto exacto en que se pateó el tiro libre de Roberto Carlos contra Francia en el Torneo de Francia 1997',
+        answer: 21,
+        unit: 'minuto',
+        hint: 'Fue en el primer tiempo del partido inaugural en Lyon'
+      },
+      {
+        type: 'aproximado',
+        tier: 'accessible',
+        playerTag: 'L. MESSI',
+        shirtColor: '#38bdf8',
+        prompt: 'Goles oficiales de Lionel Messi en toda su carrera profesional hasta diciembre de 2024',
+        answer: 850,
+        unit: 'goles',
+        hint: 'Incluye Barcelona, PSG, Inter Miami y Selección Argentina'
+      },
+      {
+        type: 'aproximado',
+        tier: 'accessible',
+        playerTag: 'C. RONALDO',
+        shirtColor: '#dc2626',
+        prompt: 'Goles oficiales de Cristiano Ronaldo en toda su carrera profesional hasta diciembre de 2024',
+        answer: 916,
+        unit: 'goles',
+        hint: 'Sporting, Man Utd, Real Madrid, Juventus, Al-Nassr y Portugal'
+      },
+      {
+        type: 'aproximado',
+        tier: 'accessible',
+        playerTag: 'QATAR 2022',
+        shirtColor: '#7f1d1d',
+        prompt: 'Cantidad total de goles convertidos en todo el Mundial de Qatar 2022 (64 partidos)',
+        answer: 172,
+        unit: 'goles',
+        hint: 'Récord histórico de goles en una Copa del Mundo'
+      },
+      {
+        type: 'aproximado',
+        tier: 'accessible',
+        playerTag: 'D. MARADONA',
+        shirtColor: '#38bdf8',
+        prompt: 'Goles oficiales de Diego Armando Maradona en la Selección Argentina Mayor',
+        answer: 34,
+        unit: 'goles',
+        hint: 'En 91 partidos oficiales entre 1977 y 1994'
+      },
+      {
+        type: 'aproximado',
+        tier: 'accessible',
+        playerTag: 'A. DI MARÍA',
+        shirtColor: '#38bdf8',
+        prompt: 'Partidos oficiales jugados por Ángel Di María con la Selección Argentina Mayor',
+        answer: 145,
+        unit: 'partidos',
+        hint: 'Se retiró tras ganar la Copa América 2024'
+      },
+
+      // ==================== ÚLTIMO EN PIE — NIVEL ENFERMO (18) ====================
+      {
+        type: 'ultimo_en_pie',
+        tier: 'hard',
+        forBigShip: true,
+        prompt: 'Campeones del mundo (de cualquier país) que hayan jugado en el Ascenso del fútbol argentino (B Nacional, B Metro, C, D o Argentino A)',
+        examples: 'Trezeguet (River B), Camoranesi (Aldosivi/Alvarado), Houseman (Excursionistas/Defensores), Fillol (Quilmes B), Enrique (Lanús B/Almirante), Garré (Ferro B), Almada (Vélez no, Ascenso: Pumpido en Unión B), Zelada (no), Ruggeri (no), Valdano (no), Giusti (no), Islas (Tigre B), Tapia (Chacarita/Dep. Español B), Olarticoechea (Dep. Mandiyú B), Batista (Argentinos/All Boys B), Pasculli (Argentinos B), Checho Batista, Claudio Borghi (Platense/Huracán B).'
+      },
+      {
+        type: 'ultimo_en_pie',
+        tier: 'hard',
+        forBigShip: true,
+        prompt: 'Futbolistas que hayan metido al menos un gol en una final de Copa Libertadores Y al menos un gol en una final de UEFA Champions League',
+        examples: 'Hernán Crespo (River 1996 / Milan 2005), Lionel Messi (no jugó Lib), Neymar (Santos 2011 / Barcelona 2015), Carlos Tévez (Boca 2003 / no metió en Champions), Raúl (no), Diego Milito (no jugó Lib), Julián Álvarez (no metió en final Champions).'
+      },
+      {
+        type: 'ultimo_en_pie',
+        tier: 'hard',
+        forBigShip: true,
+        prompt: 'Directores técnicos que hayan dirigido tanto a Boca Juniors como a River Plate en Primera División',
+        examples: 'Renato Cesarini, José Manuel Moreno, Ferenc Plattkó, José D\'Amico, Vladislao Cap, Néstor Rossi, Alfredo Di Stéfano, Juan Carlos Lorenzo, Rogelio Domínguez, Enrique Sívori, Luis Cubilla, César Luis Menotti, Héctor Veira, Carlos Babington, Miguel Ángel López.'
+      },
+      {
+        type: 'ultimo_en_pie',
+        tier: 'hard',
+        forBigShip: true,
+        prompt: 'Futbolistas que hayan disputado partidos en Copas del Mundo (FIFA) representando a DOS selecciones nacionales distintas',
+        examples: 'Luis Monti (Argentina 1930 / Italia 1934), Ferenc Puskás (Hungría 1954 / España 1962), José Santamaría (Uruguay 1954 / España 1962), José Altafini (Brasil 1958 / Italia 1962), Robert Prosinečki (Yugoslavia 1990 / Croacia 1998-2002), Robert Jarni (Yugoslavia 1990 / Croacia 1998-2002), Dejan Stanković (Yugoslavia 1998 / Serbia y Montenegro 2006 / Serbia 2010).'
+      },
+      {
+        type: 'ultimo_en_pie',
+        tier: 'hard',
+        forBigShip: true,
+        prompt: 'Arqueros que hayan convertido al menos un gol (de penal, tiro libre o jugada) en Primera División de Argentina',
+        examples: 'José Luis Chilavert, Roberto Bonano, Carlos Roa, Germán Burgos, Sebastián Saja, Cristian Lucchetti, Ignacio González, Gastón Sessa, Carlos Bossio, Pablo Migliore, Marcos Díaz, Guido Herrera, Gaspar Servio, Jorge De Olivera, Fernando Monetti, Julio César Falcioni, Hugo Orlando Gatti, Ubaldo Fillol.'
+      },
+      {
+        type: 'ultimo_en_pie',
+        tier: 'hard',
+        forBigShip: true,
+        prompt: 'Futbolistas argentinos que hayan ganado la UEFA Champions League (o Copa de Europa) jugando al menos 1 minuto en el torneo campeón',
+        examples: 'Alfredo Di Stéfano, Héctor Rial, Roque Olsen, Juan Pablo Sorín, Fernando Redondo, Santiago Solari, Albano Bizzarri, José Chamot, Lionel Messi, Gabriel Milito, Javier Mascherano, Carlos Tévez, Javier Zanetti, Walter Samuel, Esteban Cambiasso, Diego Milito, Ángel Di María, Wilfredo Caballero, Julián Álvarez, Nicolás Otamendi (no ganó), Exequiel Palacios (no).'
+      },
+      {
+        type: 'ultimo_en_pie',
+        tier: 'hard',
+        forBigShip: true,
+        prompt: 'Clubes sudamericanos que hayan jugado la final de la Copa Libertadores y la hayan PERDIDO todas las veces que llegaron (nunca la ganaron)',
+        examples: 'América de Cali (4 finales perdidas), Deportivo Cali (2), Newell\'s Old Boys (2), Cobreloa (2), Barcelona SC (2), Athletico Paranaense (2), Universitario (1), Unión Española (1), Universidad Católica (1), Sporting Cristal (1), Cruz Azul (1), Chivas (1), Tigres (1), Sao Caetano (1), Nacional de Paraguay (1), Independiente del Valle (1), Lanús (1).'
+      },
+      {
+        type: 'ultimo_en_pie',
+        tier: 'hard',
+        forBigShip: true,
+        prompt: 'Futbolistas que hayan ganado la Copa del Mundo (FIFA) Y la Copa Libertadores',
+        examples: 'Pelé, Coutinho, Pepe, Zito, Gilmar, Mauro, Djalma Santos, Nilton Santos, Garrincha, Didi, Vavá, Zagallo, Bellini, Jairzinho, Gérson, Tostão, Piazza, Carlos Alberto, Brito, Clodoaldo, Cafú, Marcos, Roque Júnior, Edílson, Vampeta, Kleberson, Ronaldinho, Dida, Kaká, Nery Pumpido, Oscar Ruggeri, Héctor Enrique, Sergio Batista, José Luis Brown, Ricardo Giusti, Julio Olarticoechea, Franco Armani, Julián Álvarez, Enzo Fernández, Thiago Almada, Gonzalo Montiel, Exequiel Palacios, Germán Pezzella, Guido Rodríguez, Marcos Acuña, Leandro Paredes.'
+      },
+      {
+        type: 'ultimo_en_pie',
+        tier: 'hard',
+        forBigShip: true,
+        prompt: 'Jugadores que hayan ganado el Balón de Oro (France Football) sin haber ganado jamás una Copa del Mundo ni una UEFA Champions League',
+        examples: 'Stanley Matthews, Omar Sívori, Denis Law, Florian Albert, Oleg Blokhin, Allan Simonsen, Igor Belanov, Roberto Baggio, George Weah, Matthias Sammer, Michael Owen, Pavel Nedvěd, Fabio Cannavaro (ganó Mundial, no Champions), Rodri (ganó Champions).'
+      },
+      {
+        type: 'ultimo_en_pie',
+        tier: 'hard',
+        forBigShip: true,
+        prompt: 'Futbolistas europeos que hayan jugado oficialmente en la Primera División del fútbol argentino desde 1990 hasta hoy',
+        examples: 'Daniele De Rossi (Boca), Iker Muniain (San Lorenzo), Ander Herrera (Boca), David Trezeguet (River/Newell\'s - francés), Mikael Yourassowsky (Boca), Naohiro Takahara (asiático, no vale), Iván Kaviedes (no), Emiliano Dudar (no), Alessio Cerci (no), Marco Ruben (no), Pablo Osvaldo (italiano-argentino), Mauro Camoranesi (italiano-argentino), Mateo Retegui (italiano-argentino), Cristian Ledesma (no).'
+      },
+      {
+        type: 'ultimo_en_pie',
+        tier: 'hard',
+        forBigShip: true,
+        prompt: 'Directores técnicos extranjeros (no argentinos) que dirigieron a alguno de los 5 Grandes del fútbol argentino desde 1980 hasta hoy',
+        examples: 'Jorge Fossati (River? No, Colón), Juan Ramón Carrasco (no), Julio Comesaña (Colón), Gregorio Pérez (Gimnasia/Independiente/Olimpo), César Farías (no), Tabaré Silva (no), Oscar Washington Tabárez (Boca/Vélez), Claudio Borghi (argentino), Jorge Almirón (argentino), Vicente Cantatore (Rosario Central/Racing), Luis Cubilla (River/Newell\'s/Racing), Humberto Maschio (argentino), Roque Máspoli (no), Paolo Montero (San Lorenzo/Central/Colón), Diego Aguirre (San Lorenzo), Jorge Da Silva (Godoy Cruz/Banfield), Rafael Dudamel (no), Alexander Medina (Talleres/Vélez).'
+      },
+      {
+        type: 'ultimo_en_pie',
+        tier: 'accessible',
+        forBigShip: true,
+        prompt: 'Futbolistas argentinos que hayan jugado en el Real Madrid en Primera División',
+        examples: 'Alfredo Di Stéfano, Héctor Rial, Roque Olsen, Rogelio Domínguez, Miguel Pérez, Oscar Ruggeri, Carlos Guerini, Enrique Wolff, Jorge Valdano, Fernando Redondo, Juan Esnáider, Albano Bizzarri, Esteban Cambiasso, Santiago Solari, Walter Samuel, Fernando Gago, Gonzalo Higuaín, Gabriel Heinze, Javier Saviola, Ezequiel Garay, Ángel Di María, Nico Paz.'
+      },
+      {
+        type: 'ultimo_en_pie',
+        tier: 'accessible',
+        forBigShip: true,
+        prompt: 'Clubes campeones de la Copa Libertadores de América',
+        examples: 'Independiente, Boca Juniors, Peñarol, River Plate, Estudiantes LP, Olimpia, Nacional, São Paulo, Palmeiras, Santos, Grêmio, Flamengo, Cruzeiro, Internacional, Atlético Nacional, Colo-Colo, Racing Club, San Lorenzo, Argentinos Juniors, Vélez Sarsfield, Vasco da Gama, Once Caldas, LDU Quito, Corinthians, Atlético Mineiro, Fluminense, Botafogo.'
+      },
+      {
+        type: 'ultimo_en_pie',
+        tier: 'accessible',
+        forBigShip: true,
+        prompt: 'Selecciones nacionales que hayan disputado al menos una final de Copa del Mundo (FIFA)',
+        examples: 'Uruguay, Argentina, Italia, Alemania, Brasil, Suecia, Hungría, Checoslovaquia, Inglaterra, Países Bajos, Francia, España, Croacia.'
+      },
+
+      // ==================== MENTIROSO — APUESTA DE CONOCIMIENTO (12) ====================
+      {
+        type: 'mentiroso',
+        tier: 'hard',
+        forBigShip: true,
+        prompt: '¿Cuántos futbolistas distintos que hayan jugado en Boca Juniors Y en River Plate podés nombrar sin repetir?',
+        reference: 'Hay más de 100 en la historia. Ejemplos: Ruggeri, Gareca, Caniggia, Batistuta, Maidana, Pratto, Berti, Cedrés, Saracchi, Colidio, Tapia, Olarticoechea, Cáceres, Silvani, Rambert, Amato, Toresani, Villarreal, Higuaín (padre), Gatti, Tarantini, Alonso (no), Morete, Abel Balbo, Cruz, Figueroa, Abelairas (no), Ponzio (no).'
+      },
+      {
+        type: 'mentiroso',
+        tier: 'hard',
+        forBigShip: true,
+        prompt: '¿Cuántos jugadores que hayan ganado la Copa Libertadores Y la UEFA Champions League podés nombrar?',
+        reference: 'Total histórico: 15 jugadores. Cafú, Dida, Roque Júnior, Carlos Tévez, Juan Pablo Sorín, Walter Samuel, Ronaldinho, Neymar, Danilo, Rafinha, Ramires, David Luiz, Julián Álvarez, Marcelo (Fluminense 2023), Willy Caballero (no ganó Lib).'
+      },
+      {
+        type: 'mentiroso',
+        tier: 'hard',
+        forBigShip: true,
+        prompt: '¿Cuántos clubes distintos de la Primera División de Argentina (temporada 2024/2025) podés nombrar sin equivocarte?',
+        reference: 'Boca, River, Racing, Independiente, San Lorenzo, Huracán, Vélez, Argentinos, Lanús, Banfield, Estudiantes, Gimnasia, Rosario Central, Newell\'s, Talleres, Belgrano, Instituto, Godoy Cruz, Independiente Rivadavia, Unión, Colón (en B), Atlético Tucumán, Central Córdoba, Sarmiento, Platense, Tigre, Defensa y Justicia, Barracas Central, Deportivo Riestra, Aldosivi, San Martín SJ.'
+      },
+      {
+        type: 'mentiroso',
+        tier: 'hard',
+        forBigShip: true,
+        prompt: '¿Cuántos futbolistas que hayan metido un hat-trick (3 goles o más) en un partido de Copa del Mundo FIFA podés nombrar?',
+        reference: 'Ejemplos: Guillermo Stábile (1930), Ademir (1950), Kocsis (1954), Just Fontaine (1958), Pelé (1958), Eusébio (1966), Geoff Hurst (1966), Gerd Müller (1970), Paolo Rossi (1982), Butragueño (1986), Lineker (1986), Salenko (1994), Batistuta (1994 y 1998), Klose (2002), Pauleta (2002), Higuaín (2010), Thomas Müller (2014), Shaqiri (2014), Cristiano Ronaldo (2018), Harry Kane (2018), Gonçalo Ramos (2022), Kylian Mbappé (2022).'
+      },
+      {
+        type: 'mentiroso',
+        tier: 'hard',
+        forBigShip: true,
+        prompt: '¿Cuántos entrenadores campeones de la Copa Libertadores con clubes argentinos podés nombrar?',
+        reference: 'Osvaldo Zubeldía, Carlos Bilardo, Juan Carlos Lorenzo, Carlos Bianchi, Miguel Ángel Russo, Marcelo Gallardo, Ramón Díaz, Héctor Veira, Américo Gallego, Edgardo Bauza, Alfio Basile, José Yudica, Nery Pumpido, Manuel Giúdice, Pedro Dellacha, Roberto Ferreiro, José Omar Pastoriza, Armando Mareque, Juan José Pizzuti.'
+      },
+      {
+        type: 'mentiroso',
+        tier: 'hard',
+        forBigShip: true,
+        prompt: '¿Cuántos jugadores que hayan usado la camiseta número 10 de la Selección Argentina en Copas del Mundo (desde 1958 hasta 2022) podés nombrar?',
+        reference: '1958: Ángel Labruna | 1962: José Sanfilippo | 1966: Antonio Rattín | 1970: no clasificó | 1974: Ramón Heredia | 1978: Mario Kempes | 1982, 1986, 1990, 1994: Diego Maradona | 1998, 2002: Ariel Ortega | 2006: Juan Román Riquelme | 2010, 2014, 2018, 2022: Lionel Messi.'
+      },
+      {
+        type: 'mentiroso',
+        tier: 'accessible',
+        forBigShip: true,
+        prompt: '¿Cuántos de los 26 campeones del mundo con Argentina en Qatar 2022 podés nombrar sin repetir?',
+        reference: 'Dibu Martínez, Armani, Rulli, Molina, Montiel, Cuti Romero, Pezzella, Otamendi, Lisandro Martínez, Acuña, Tagliafico, Foyth, De Paul, Paredes, Mac Allister, Guido Rodríguez, Enzo Fernández, Exequiel Palacios, Papu Gómez, Thiago Almada, Messi, Di María, Julián Álvarez, Lautaro Martínez, Dybala, Ángel Correa.'
+      },
+      {
+        type: 'mentiroso',
+        tier: 'accessible',
+        forBigShip: true,
+        prompt: '¿Cuántos clubes distintos que hayan salido campeones de la UEFA Champions League podés nombrar?',
+        reference: 'Real Madrid, Milan, Bayern Múnich, Liverpool, Barcelona, Ajax, Inter, Manchester United, Juventus, Benfica, Chelsea, Nottingham Forest, Porto, Celtic, Hamburgo, Steaua Bucarest, Olympique Marsella, Borussia Dortmund, Feyenoord, Aston Villa, PSV, Estrella Roja, Manchester City.'
+      },
+
+      // ==================== OPCIÓN MÚLTIPLE — NIVEL CIRUJANO (20) ====================
+      {
+        type: 'multiple',
+        tier: 'hard',
+        prompt: '¿Quién erró el último penal para Países Bajos en la tanda de semifinales ante Argentina en el Mundial de Brasil 2014?',
+        options: ['Ron Vlaar', 'Wesley Sneijder', 'Dirk Kuyt', 'Klaas-Jan Huntelaar'],
+        correctIndex: 1,
+        explanation: 'Chiquito Romero atajó el primero a Ron Vlaar y el tercero a Wesley Sneijder; Maxi Rodríguez metió el cuarto definitivo (4-2).'
+      },
+      {
+        type: 'multiple',
+        tier: 'hard',
+        prompt: '¿Qué número de camiseta utilizó Diego Armando Maradona durante el Mundial de España 1982?',
+        options: ['10', '16', '21', '9'],
+        correctIndex: 0,
+        explanation: 'Aunque Menotti ordenó los dorsales alfabéticamente del 1 al 22, hizo una excepción exclusiva para darle la 10 a Diego.'
+      },
+      {
+        type: 'multiple',
+        tier: 'hard',
+        prompt: '¿Qué número de camiseta usó Osvaldo Ardiles en el Mundial de España 1982 (cuando Argentina numeró alfabéticamente)?',
+        options: ['1', '2', '8', '15'],
+        correctIndex: 0,
+        explanation: 'Por orden alfabético de apellido, Ardiles llevó la camiseta número 1 siendo volante central titular.'
+      },
+      {
+        type: 'multiple',
+        tier: 'hard',
+        prompt: '¿Quién fue el árbitro principal de la final de la Copa Libertadores 2018 disputada en el Santiago Bernabéu entre River y Boca?',
+        options: ['Néstor Pitana', 'Wilmar Roldán', 'Andrés Cunha', 'Roberto Tobar'],
+        correctIndex: 2,
+        explanation: 'El uruguayo Andrés Cunha dirigió el partido de vuelta en Madrid (3-1 para River); Tobar había dirigido la ida en La Bombonera.'
+      },
+      {
+        type: 'multiple',
+        tier: 'hard',
+        prompt: '¿Qué club eliminó a River Plate en los 16avos de final de la Copa Argentina 2015 en San Juan?',
+        options: ['Rosario Central', 'Gimnasia y Esgrima de Mendoza', 'Almagro', 'Estudiantes de Buenos Aires'],
+        correctIndex: 0,
+        explanation: 'Rosario Central le ganó 2-0 en el Bicentenario de San Juan con goles de Marco Ruben (penal) y Jonás Aguirre.'
+      },
+      {
+        type: 'multiple',
+        tier: 'hard',
+        prompt: '¿Contra qué selección anotó Lionel Messi su primer gol oficial con la Selección Argentina Mayor?',
+        options: ['Croacia', 'Serbia y Montenegro', 'Perú', 'Argelia'],
+        correctIndex: 0,
+        explanation: 'Fue el 1 de marzo de 2006 en un amistoso internacional en Basilea que terminó con derrota 3-2 ante Croacia.'
+      },
+      {
+        type: 'multiple',
+        tier: 'hard',
+        prompt: '¿Quién convirtió el único gol de Once Caldas en los 90 minutos de la final de vuelta de la Libertadores 2004 ante Boca?',
+        options: ['Dayro Moreno', 'Jhon Viáfara', 'Arnulfo Valentierra', 'Elkin Soto'],
+        correctIndex: 1,
+        explanation: 'Jhon Viáfara abrió el marcador con un remate de media distancia en Manizales; empató Nicolás Burdisso y ganó Once Caldas por penales.'
+      },
+      {
+        type: 'multiple',
+        tier: 'hard',
+        prompt: '¿Qué futbolista argentino jugó en el Barcelona, Real Madrid, Atlético de Madrid y Sevilla?',
+        options: ['Javier Saviola', 'Diego Simeone', 'Bernd Schuster (alemán)', 'Ningún argentino jugó en los 4'],
+        correctIndex: 3,
+        explanation: 'Ningún argentino vistió las cuatro camisetas: Saviola jugó en Barça, Real Madrid y Sevilla; Simeone en Sevilla y Atlético.'
+      },
+      {
+        type: 'multiple',
+        tier: 'hard',
+        prompt: '¿Qué arquero atajó para Independiente en la histórica hazaña de Córdoba en 1978 con 8 jugadores ante Talleres?',
+        options: ['Carlos Goyén', 'Esteban Pogany', 'Roberto Rigante', 'Luis Islas'],
+        correctIndex: 2,
+        explanation: 'Roberto Rigante fue el arquero del Rojo en el 2-2 del Nacional 1977 (jugado en enero de 1978) con gol agónico de Bochini.'
+      },
+      {
+        type: 'multiple',
+        tier: 'hard',
+        prompt: '¿En qué club europeo se retiró profesionalmente Juan Sebastián Verón antes de volver a jugar Libertadores con Estudiantes en 2017?',
+        options: ['Inter de Milán', 'Chelsea', 'Manchester United', 'Lazio'],
+        correctIndex: 0,
+        explanation: 'Su último club en Europa fue el Inter de Milán (2004-2006), desde donde regresó a Estudiantes de La Plata.'
+      },
+      {
+        type: 'multiple',
+        tier: 'hard',
+        prompt: '¿Quién marcó el gol de Estudiantes de La Plata en la final del Mundial de Clubes 2009 frente al Barcelona de Guardiola?',
+        options: ['Juan Sebastián Verón', 'Leandro Benítez', 'Mauro Boselli', 'Enzo Pérez'],
+        correctIndex: 2,
+        explanation: 'Mauro Boselli marcó de cabeza el 1-0 parcial en Abu Dabi; Pedro empató al minuto 89 y Messi lo ganó en el suplementario.'
+      },
+      {
+        type: 'multiple',
+        tier: 'hard',
+        prompt: '¿Qué jugador de Boca Juniors falló su penal en la definición ante Paysandú en los octavos de final de la Copa Libertadores 2003?',
+        options: ['Guillermo Barros Schelotto', 'Rolando Schiavi', 'Sebastián Battaglia', 'Ninguno, Boca ganó 4-2 sin errar'],
+        correctIndex: 3,
+        explanation: 'En Belém, Boca ganó 4-2 (hat-trick de Guillermo y uno del Chelo Delgado) y clasificó directo sin necesidad de penales.'
+      },
+      {
+        type: 'multiple',
+        tier: 'hard',
+        prompt: '¿Qué selección africana le ganó a Argentina en el partido inaugural del Mundial de Italia 1990?',
+        options: ['Nigeria', 'Camerún', 'Egipto', 'Marruecos'],
+        correctIndex: 1,
+        explanation: 'Camerún venció 1-0 en San Siro con gol de cabeza de François Omam-Biyik pese a terminar con 9 jugadores.'
+      },
+      {
+        type: 'multiple',
+        tier: 'hard',
+        prompt: '¿Quién fue el goleador del Torneo Clausura 2008 que ganó River Plate bajo la conducción de Diego Simeone?',
+        options: ['Radamel Falcao', 'Sebastián Abreu', 'Diego Buonanotte', 'Ariel Ortega'],
+        correctIndex: 2,
+        explanation: 'Diego Buonanotte fue el máximo artillero de aquel River campeón con 9 goles, incluidos los dos del 2-1 ante Olimpo.'
+      },
+      {
+        type: 'multiple',
+        tier: 'hard',
+        prompt: '¿Qué equipo le cortó a Boca Juniors el invicto histórico de 40 partidos en el fútbol argentino en 1999?',
+        options: ['River Plate', 'Independiente', 'San Lorenzo', 'Racing Club'],
+        correctIndex: 1,
+        explanation: 'Independiente goleó 4-0 a Boca en Avellaneda el 6 de junio de 1999 con goles de Calderón (3) y Cambiasso.'
+      },
+      {
+        type: 'multiple',
+        tier: 'accessible',
+        prompt: '¿Quién convirtió el gol de Argentina en la final de la Copa América 2021 frente a Brasil en el Maracaná?',
+        options: ['Lionel Messi', 'Lautaro Martínez', 'Ángel Di María', 'Rodrigo De Paul'],
+        correctIndex: 2,
+        explanation: 'Ángel Di María definió por encima de Ederson tras un pase largo de Rodrigo De Paul para el 1-0 definitivo.'
+      },
+      {
+        type: 'multiple',
+        tier: 'accessible',
+        prompt: '¿Qué selección eliminó a Argentina en los octavos de final del Mundial de Rusia 2018?',
+        options: ['Croacia', 'Francia', 'Bélgica', 'Alemania'],
+        correctIndex: 1,
+        explanation: 'Francia ganó 4-3 en Kazán con doblete de Kylian Mbappé y goles de Griezmann y Pavard.'
+      },
+      {
+        type: 'multiple',
+        tier: 'accessible',
+        prompt: '¿Contra qué rival debutó oficialmente Lionel Messi en el primer equipo del FC Barcelona en octubre de 2004?',
+        options: ['RCD Espanyol', 'Albacete', 'Real Betis', 'Getafe'],
+        correctIndex: 0,
+        explanation: 'Debutó el 16 de octubre de 2004 en el derbi catalán ante Espanyol en Montjuïc reemplazando a Deco.'
+      },
+      {
+        type: 'multiple',
+        tier: 'accessible',
+        prompt: '¿Quién metió el gol del triunfo de Alemania en la final del Mundial de Brasil 2014 ante Argentina?',
+        options: ['Thomas Müller', 'Miroslav Klose', 'Mario Götze', 'André Schürrle'],
+        correctIndex: 2,
+        explanation: 'Mario Götze anotó de volea al minuto 113 del tiempo suplementario en el estadio Maracaná.'
+      },
+      {
+        type: 'multiple',
+        tier: 'accessible',
+        prompt: '¿En qué club inglés jugó Carlos Tévez inmediatamente antes de pasar al Manchester City?',
+        options: ['West Ham United', 'Manchester United', 'Liverpool', 'Chelsea'],
+        correctIndex: 1,
+        explanation: 'Jugó en Manchester United entre 2007 y 2009 (ganando Champions y Premier) antes de cruzar de vereda al City.'
+      },
+      {
+        type: 'multiple',
+        tier: 'hard',
+        prompt: '¿Qué número de camiseta utilizó Diego Armando Maradona durante el Mundial de España 1982?',
+        options: ['10', '16', '21', '9'],
+        correctIndex: 0
+      },
+      {
+        type: 'multiple',
+        tier: 'hard',
+        prompt: '¿Qué número de camiseta usó Osvaldo Ardiles en el Mundial de España 1982 (cuando Argentina numeró alfabéticamente)?',
+        options: ['1', '2', '8', '15'],
+        correctIndex: 0
+      },
+      {
+        type: 'multiple',
+        tier: 'hard',
+        prompt: '¿Quién fue el árbitro principal de la final de la Copa Libertadores 2018 disputada en el Santiago Bernabéu entre River y Boca?',
+        options: ['Néstor Pitana', 'Wilmar Roldán', 'Andrés Cunha', 'Roberto Tobar'],
+        correctIndex: 2
+      },
+      {
+        type: 'multiple',
+        tier: 'hard',
+        prompt: '¿Qué club eliminó a River Plate en los 16avos de final de la Copa Argentina 2015 en San Juan?',
+        options: ['Rosario Central', 'Gimnasia y Esgrima de Mendoza', 'Almagro', 'Estudiantes de Buenos Aires'],
+        correctIndex: 0
+      },
+      {
+        type: 'multiple',
+        tier: 'hard',
+        prompt: '¿Contra qué selección anotó Lionel Messi su primer gol oficial con la Selección Argentina Mayor?',
+        options: ['Croacia', 'Serbia y Montenegro', 'Perú', 'Argelia'],
+        correctIndex: 0
+      },
+      {
+        type: 'multiple',
+        tier: 'hard',
+        prompt: '¿Quién convirtió el único gol de Once Caldas en los 90 minutos de la final de vuelta de la Libertadores 2004 ante Boca?',
+        options: ['Dayro Moreno', 'Jhon Viáfara', 'Arnulfo Valentierra', 'Elkin Soto'],
+        correctIndex: 1
+      },
+      {
+        type: 'multiple',
+        tier: 'hard',
+        prompt: '¿Qué futbolista argentino jugó en el Barcelona, Real Madrid, Atlético de Madrid y Sevilla?',
+        options: ['Javier Saviola', 'Diego Simeone', 'Bernd Schuster (alemán)', 'Ningún argentino jugó en los 4'],
+        correctIndex: 3
+      },
+      {
+        type: 'multiple',
+        tier: 'hard',
+        prompt: '¿Qué arquero atajó para Independiente en la histórica hazaña de Córdoba en 1978 con 8 jugadores ante Talleres?',
+        options: ['Carlos Goyén', 'Esteban Pogany', 'Roberto Rigante', 'Luis Islas'],
+        correctIndex: 2
+      },
+      {
+        type: 'multiple',
+        tier: 'hard',
+        prompt: '¿En qué club europeo se retiró profesionalmente Juan Sebastián Verón antes de volver a jugar Libertadores con Estudiantes en 2017?',
+        options: ['Inter de Milán', 'Chelsea', 'Manchester United', 'Lazio'],
+        correctIndex: 0
+      },
+      {
+        type: 'multiple',
+        tier: 'hard',
+        prompt: '¿Quién marcó el gol de Estudiantes de La Plata en la final del Mundial de Clubes 2009 frente al Barcelona de Guardiola?',
+        options: ['Juan Sebastián Verón', 'Leandro Benítez', 'Mauro Boselli', 'Enzo Pérez'],
+        correctIndex: 2
+      },
+      {
+        type: 'multiple',
+        tier: 'hard',
+        prompt: '¿Qué jugador de Boca Juniors falló su penal en la definición ante Paysandú en los octavos de final de la Copa Libertadores 2003?',
+        options: ['Guillermo Barros Schelotto', 'Rolando Schiavi', 'Sebastián Battaglia', 'Ninguno, Boca ganó 4-2 sin errar'],
+        correctIndex: 3
+      },
+      {
+        type: 'multiple',
+        tier: 'hard',
+        prompt: '¿Qué selección africana le ganó a Argentina en el partido inaugural del Mundial de Italia 1990?',
+        options: ['Nigeria', 'Camerún', 'Egipto', 'Marruecos'],
+        correctIndex: 1
+      },
+      {
+        type: 'multiple',
+        tier: 'hard',
+        prompt: '¿Quién fue el goleador del Torneo Clausura 2008 que ganó River Plate bajo la conducción de Diego Simeone?',
+        options: ['Radamel Falcao', 'Sebastián Abreu', 'Diego Buonanotte', 'Ariel Ortega'],
+        correctIndex: 2
+      },
+      {
+        type: 'multiple',
+        tier: 'hard',
+        prompt: '¿Qué equipo le cortó a Boca Juniors el invicto histórico de 40 partidos en el fútbol argentino en 1999?',
+        options: ['River Plate', 'Independiente', 'San Lorenzo', 'Racing Club'],
+        correctIndex: 1
+      },
+      {
+        type: 'multiple',
+        tier: 'accessible',
+        prompt: '¿Quién convirtió el gol de Argentina en la final de la Copa América 2021 frente a Brasil en el Maracaná?',
+        options: ['Lionel Messi', 'Lautaro Martínez', 'Ángel Di María', 'Rodrigo De Paul'],
+        correctIndex: 2
+      },
+      {
+        type: 'multiple',
+        tier: 'accessible',
+        prompt: '¿Qué selección eliminó a Argentina en los octavos de final del Mundial de Rusia 2018?',
+        options: ['Croacia', 'Francia', 'Bélgica', 'Alemania'],
+        correctIndex: 1
+      },
+      {
+        type: 'multiple',
+        tier: 'accessible',
+        prompt: '¿Contra qué rival debutó oficialmente Lionel Messi en el primer equipo del FC Barcelona en octubre de 2004?',
+        options: ['RCD Espanyol', 'Albacete', 'Real Betis', 'Getafe'],
+        correctIndex: 0
+      },
+      {
+        type: 'multiple',
+        tier: 'accessible',
+        prompt: '¿Quién metió el gol del triunfo de Alemania en la final del Mundial de Brasil 2014 ante Argentina?',
+        options: ['Thomas Müller', 'Miroslav Klose', 'Mario Götze', 'André Schürrle'],
+        correctIndex: 2
+      },
+      {
+        type: 'multiple',
+        tier: 'accessible',
+        prompt: '¿En qué club inglés jugó Carlos Tévez inmediatamente antes de pasar al Manchester City?',
+        options: ['West Ham United', 'Manchester United', 'Liverpool', 'Chelsea'],
+        correctIndex: 1
+      },
+
+      // ==================== RETO POR CANTIDAD — PICANTE (10) ====================
+      {
+        type: 'cantidad',
+        tier: 'hard',
+        prompt: 'Nombrá exactamente 3 clubes italianos en los que haya jugado oficialmente Hernán Crespo.',
+        hint: 'Válidos (son 5 en total): Parma, Lazio, Inter de Milán, AC Milan y Genoa.'
+      },
+      {
+        type: 'cantidad',
+        tier: 'hard',
+        prompt: 'Nombrá exactamente 4 futbolistas que hayan sido expulsados en una final de Copa del Mundo (FIFA) masculina.',
+        hint: 'Total histórico (5): Pedro Monzón (1990), Gustavo Dezotti (1990), Marcel Desailly (1998), Zinedine Zidane (2006), John Heitinga (2010).'
+      },
+      {
+        type: 'cantidad',
+        tier: 'hard',
+        prompt: 'Nombrá exactamente 4 directores técnicos que hayan dirigido a Lionel Messi en la Selección Argentina Mayor.',
+        hint: 'Válidos: José Pekerman, Alfio Basile, Diego Maradona, Sergio Batista, Alejandro Sabella, Gerardo Martino, Edgardo Bauza, Jorge Sampaoli, Lionel Scaloni.'
+      },
+      {
+        type: 'cantidad',
+        tier: 'hard',
+        prompt: 'Nombrá exactamente 3 futbolistas uruguayos que hayan salido campeones de la Copa Libertadores con Boca Juniors.',
+        hint: 'Ejemplos: Sergio Martínez (no ganó Lib), Marcelo Saracchi (no), Carlos Navarro Montoya (colombiano-arg), Sergio Daniel Martínez (no), Alfonso Domínguez (no), Álvaro González (no), Richard Tavares (no), Santiago Silva (no). ¡TRAMPA! Solo Sergio "Manteca" Martínez NO ganó. Sí ganaron: Luis Alberto "Tato" López, Severino Varela (no había Lib), Raúl Cardozo (no), Óscar Córdoba (colombiano). Válidos: Alphonse Tchami (camerún), Naohiro Takahara (japón)... De Uruguay ganaron Libertadores con Boca: solo jugadores de 1977/78/2000/01/03/07: ¡NINGUNO en 2000-2007! En 1977/78: Hugo Perotti (arg), Carlos Salinas (arg)... ¡Casi ninguno! Solo jugadores muy puntuales.'
+      },
+      {
+        type: 'cantidad',
+        tier: 'hard',
+        prompt: 'Nombrá exactamente 4 futbolistas argentinos que hayan jugado en el Napoli de Italia.',
+        hint: 'Ejemplos: Diego Maradona, Gonzalo Higuaín, Ezequiel Lavezzi, Roberto Ayala, José Sosa, Federico Fernández, Hugo Campagnaro, Mariano Andújar, Roberto Sensini, Daniel Bertoni, Ramón Díaz, Giovanni Simeone, Mauricio Pineda.'
+      },
+      {
+        type: 'cantidad',
+        tier: 'hard',
+        prompt: 'Nombrá exactamente 4 clubes brasileños que hayan perdido una final de Copa Libertadores contra un club argentino.',
+        hint: 'Ejemplos: Santos (vs Boca 2003), Grêmio (vs Independiente 1984 / Boca 2007), Palmeiras (vs Estudiantes 1968 / Boca 2000), Cruzeiro (vs Estudiantes 1977 / River 1976 / Estudiantes 2009), São Paulo (vs Newell\'s 1992 no, Vélez 1994), Flamengo (vs Independiente 1995 no, Libertadores 2019 ganó), Boca vs Fluminense (perdió Boca).'
+      },
+      {
+        type: 'cantidad',
+        tier: 'accessible',
+        prompt: 'Nombrá exactamente 4 arqueros argentinos que hayan jugado en la Selección Mayor en los últimos 15 años.',
+        hint: 'Dibu Martínez, Sergio Romero, Franco Armani, Willy Caballero, Nahuel Guzmán, Gerónimo Rulli, Agustín Marchesín, Juan Musso, Mariano Andújar.'
+      },
+      {
+        type: 'cantidad',
+        tier: 'accessible',
+        prompt: 'Nombrá exactamente 4 futbolistas dirigidos por Pep Guardiola en el FC Barcelona (2008-2012).',
+        hint: 'Messi, Xavi, Iniesta, Busquets, Puyol, Piqué, Dani Alves, Valdés, Villa, Pedro, Mascherano, Eto\'o, Henry, Touré Yaya, Cesc Fàbregas, Alexis Sánchez.'
+      },
+
+      // ==================== QUIÉN ES QUIÉN — NIVEL ENFERMO (8) ====================
+      {
+        type: 'quien_es_quien',
+        tier: 'hard',
+        forBigShip: true,
+        prompt: 'El defensor piensa un futbolista que haya ganado la Copa Libertadores Y haya jugado en Europa. El atacante tiene máximo 5 preguntas de SÍ o NO para adivinarlo.',
+        hint: 'Ejemplo: Julián Álvarez, Carlos Tévez, Juan Román Riquelme, Enzo Fernández, Marcelo Gallardo, Hernán Crespo, Neymar, Ronaldinho.'
+      },
+      {
+        type: 'quien_es_quien',
+        tier: 'hard',
+        forBigShip: true,
+        prompt: 'El defensor piensa un director técnico campeón del fútbol argentino en los últimos 25 años. El atacante tiene máximo 5 preguntas de SÍ o NO.',
+        hint: 'Vale preguntar si dirigió a alguno de los 5 grandes, si fue campeón del mundo como jugador, si es extranjero, etc.'
+      },
+      {
+        type: 'quien_es_quien',
+        tier: 'hard',
+        forBigShip: true,
+        prompt: 'El defensor piensa un futbolista que haya jugado al menos un Mundial con Argentina entre 1998 y 2018 (sin contar a Messi ni Di María). El atacante tiene 5 preguntas de SÍ o NO.',
+        hint: 'Si adivina antes de agotar las 5 preguntas, gana el paso.'
+      },
+      {
+        type: 'quien_es_quien',
+        tier: 'accessible',
+        forBigShip: true,
+        prompt: 'El defensor piensa un delantero histórico del fútbol europeo (retirado o activo). El atacante tiene 5 preguntas de SÍ o NO para descubrirlo.',
+        hint: 'Vale preguntar nacionalidad, liga donde brilló, si ganó Champions o Mundial.'
+      }
+    ];
+
+    /* ==========================================================================
+       ESTADO GLOBAL DEL JUEGO
+       ========================================================================== */
+    const COLS = ['A', 'B', 'C', 'D', 'E', 'F'];
+// ... existing code ... -->
+          if (shipHere && (shipHere.status === 'in_progress' || shipHere.status === 'sunk' || shipHere.status === 'defended')) {
+            const isFirstCellOfShip = shipHere.cells[0] === coord;
+
+            if (shipHere.status === 'in_progress') {
+              cell.classList.add('cell-in-progress');
+              cell.onclick = () => handleAttackCellClick(coord);
+
+              // Silueta de barco 3D estilizada sobre el agua (estilo captura 3)
+              cell.innerHTML += `
+                <div class="w-4/5 h-3/4 bg-gradient-to-b from-white to-gray-300 border-2 border-black rounded-sm flex flex-col items-center justify-center shadow-[0_3px_0_#0f2f4d] relative">
+                  <div class="w-3/5 h-1.5 bg-[#1e3a8a] rounded-xs mb-0.5"></div>
+                  <div class="w-2 h-2 bg-gray-900 rounded-full"></div>
+                </div>
+              `;
+              if (isFirstCellOfShip) {
+                const badge = document.createElement('div');
+                badge.className = 'absolute -top-3.5 left-1/2 -translate-x-1/2 bg-black border border-[#f5c518] text-[#f5c518] font-pixel text-[7px] sm:text-[8px] px-1.5 py-0.5 whitespace-nowrap z-20 shadow';
+                badge.textContent = `${SHIP_SPECS[shipHere.type].name} ${shipHere.progress}/${shipHere.size}`;
+                cell.appendChild(badge);
+              }
+            } else if (shipHere.status === 'sunk') {
+              cell.classList.add('cell-sunk', 'cell-disabled');
+              cell.innerHTML = `
+                <div class="w-4/5 h-3/5 bg-gray-400/60 border border-black/80 rounded-sm flex items-center justify-center rotate-3">
+                  <span class="text-xs">💥</span>
+                </div>
+              `;
+              if (isFirstCellOfShip) {
+                const badge = document.createElement('div');
+                badge.className = 'absolute -top-3.5 left-1/2 -translate-x-1/2 bg-[#39ff14] border border-black text-black font-pixel text-[7px] sm:text-[8px] px-1.5 py-0.5 whitespace-nowrap z-20 shadow';
+                badge.textContent = `HUNDIDO +${SHIP_SPECS[shipHere.type].atkPts}`;
+                cell.appendChild(badge);
+              }
+            } else if (shipHere.status === 'defended') {
+              cell.classList.add('cell-defended', 'cell-disabled');
+              cell.innerHTML = `
+                <div class="w-4/5 h-3/5 bg-red-900 border border-red-400 rounded-sm flex items-center justify-center">
+                  <span class="text-xs">🛡️</span>
+                </div>
+              `;
+              if (isFirstCellOfShip) {
+                const badge = document.createElement('div');
+                badge.className = 'absolute -top-3.5 left-1/2 -translate-x-1/2 bg-red-600 border border-black text-white font-pixel text-[7px] sm:text-[8px] px-1.5 py-0.5 whitespace-nowrap z-20 shadow';
+                badge.textContent = `DEF +${SHIP_SPECS[shipHere.type].defPts}`;
+                cell.appendChild(badge);
+              }
+            }
+          } else {
+            // Casilla sin explorar
+            cell.onclick = () => handleAttackCellClick(coord);
+          }
+
+          grid.appendChild(cell);
+        }
+      }
+    }
+// ... existing code ... -->
+    function pickQuestionForTurn(attackerNum, shipType) {
+      // Curva interna silenciosa: J1 recibe mezcla algo más abordable, J2 recibe puro nivel enfermo
+      let pool = QUESTIONS_BANK.filter((q, idx) => !gameState.usedQuestions.includes(idx));
+      if (pool.length === 0) {
+        gameState.usedQuestions = [];
+        pool = [...QUESTIONS_BANK];
+      }
+
+      // En Barcos Grandes (3 pasos), priorizar Último en Pie / Mentiroso / Quién es Quién
+      if (shipType === 'grande') {
+        const bigShipPool = pool.filter(q => q.forBigShip);
+        if (bigShipPool.length > 0 && Math.random() < 0.78) {
+          pool = bigShipPool;
+        }
+      }
+
+      if (attackerNum === 2) {
+        // Jugador 2: puro nivel extremísimo
+        const hardPool = pool.filter(q => q.tier === 'hard');
+        if (hardPool.length > 0) pool = hardPool;
+      } else {
+        // Jugador 1: mezcla silenciosa con consignas un toque más abordables
+        if (Math.random() < 0.65) {
+          const accessiblePool = pool.filter(q => q.tier === 'accessible');
+          if (accessiblePool.length > 0) pool = accessiblePool;
+        }
+      }
+
+      const chosen = pool[Math.floor(Math.random() * pool.length)];
+      const originalIndex = QUESTIONS_BANK.indexOf(chosen);
+      if (originalIndex !== -1) gameState.usedQuestions.push(originalIndex);
+      return chosen;
+      // 2. OPCIÓN MÚLTIPLE (REVELA PRIMERO LA CORRECTA Y ESPERA CONFIRMACIÓN)
+      if (q.type === 'multiple') {
+        titleEl.textContent = 'PREGUNTA DE OPCIÓN MÚLTIPLE';
+        subEl.textContent = `Responde ${attackerName} para avanzar sobre el barco`;
+
+        const optionsHtml = q.options.map((opt, i) => `
+          <button id="mc-opt-${i}" onclick="resolveMultipleChoice(${i})"
+            class="mc-option-btn btn-dark w-full text-left px-4 py-3.5 rounded text-xs sm:text-sm flex items-center gap-3 cursor-pointer transition-all">
+            <span class="mc-letter bg-[#f5c518] text-black font-pixel text-[10px] px-2 py-1 rounded shrink-0">${['A','B','C','D'][i]}</span>
+            <span class="font-sans font-bold text-base">${opt}</span>
+          </button>
+        `).join('');
+
+        bodyEl.innerHTML = `
+          <p class="text-lg sm:text-xl font-bold text-white text-center my-5 leading-snug">${q.prompt}</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
+            ${optionsHtml}
+          </div>
+          <div id="mc-reveal-box" class="hidden mt-5 bg-[#030a17] border-2 border-[#f5c518] p-4 rounded text-center animate-banner"></div>
+        `;
+        return;
+      }
+
+      // 3. ÚLTIMO EN PIE / MENTIROSO / CANTIDAD / QUIÉN ES QUIÉN (DUELO CARA A CARA)
+      const modeTitles = {
+        ultimo_en_pie: '🔥 ÚLTIMO EN PIE (PING-PONG)',
+        mentiroso: '🃏 MODO MENTIROSO',
+        cantidad: '🎯 RETO POR CANTIDAD',
+        quien_es_quien: '🕵️ QUIÉN ES QUIÉN FUTBOLERO'
+      };
+
+      const modeSubtitles = {
+        ultimo_en_pie: `Arranca ${attackerName} nombrando uno. Van alternando sin repetir hasta que uno se trabe.`,
+        mentiroso: `${attackerName} apuesta cuántos puede nombrar. ${defenderName} decide si LE CREE o DESCONFÍA.`,
+        cantidad: `${attackerName} debe cumplir la consigna completa sin errores.`,
+        quien_es_quien: `${defenderName} piensa el jugador y ${attackerName} hace preguntas de SÍ o NO.`
+      };
+
+      titleEl.textContent = modeTitles[q.type] || 'DESAFÍO FUTBOLERO';
+      subEl.textContent = modeSubtitles[q.type] || '';
+
+      bodyEl.innerHTML = `
+        <div class="bg-[#091d3e] border-2 border-[#4cc9f0] p-5 rounded text-center my-4">
+          <p class="text-lg sm:text-2xl font-bold text-white leading-snug">
+            ${q.prompt}
+          </p>
+        </div>
+
+        <div class="text-center mb-4">
+          <button onclick="document.getElementById('ref-box').classList.toggle('hidden')"
+            class="bg-[#081b3b] border border-[#f5c518] text-[#f5c518] font-pixel text-[9px] sm:text-[10px] px-4 py-2 rounded cursor-pointer hover:bg-[#113063]">
+            👁️ VER EJEMPLOS / DATO OFICIAL DE VALIDACIÓN
+          </button>
+          <div id="ref-box" class="hidden mt-3 bg-[#030a17] border-2 border-[#f5c518]/70 p-3.5 rounded text-xs sm:text-sm text-gray-200 text-left leading-relaxed">
+            <span class="font-pixel text-[9px] text-[#39ff14] block mb-1">REFERENCIA OFICIAL PARA EL ÁRBITRO:</span>
+            ${q.examples || q.reference || q.hint || ''}
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-5">
+          <button onclick="resolveChallenge(true)"
+            class="bg-[#39ff14] hover:bg-[#5cff3d] text-black font-pixel text-[10px] sm:text-xs py-4 px-4 rounded border-2 border-black shadow-[0_4px_0_#1a7a08] cursor-pointer">
+            ✅ GANÓ ${attackerName} (AVANZA)
+          </button>
+          <button onclick="resolveChallenge(false)"
+            class="bg-red-600 hover:bg-red-500 text-white font-pixel text-[10px] sm:text-xs py-4 px-4 rounded border-2 border-black shadow-[0_4px_0_#7f1d1d] cursor-pointer">
+            ❌ FALLÓ (SE SALVA ${defenderName})
+          </button>
+        </div>
+      `;
+    }
+
+    function revealApproximado() {
+      const valAtkRaw = document.getElementById('approx-p-atk').value.trim();
+      const valDefRaw = document.getElementById('approx-p-def').value.trim();
+      const errEl = document.getElementById('approx-error');
+
+      const numAtk = parseFloat(valAtkRaw);
+      const numDef = parseFloat(valDefRaw);
+
+      if (isNaN(numAtk) || isNaN(numDef)) {
+        errEl.textContent = 'Ambos jugadores deben ingresar un número válido antes de tocar LISTO.';
+        return;
+      }
+
+      stopQuestionTimer();
+      errEl.textContent = '';
+
+      // Bloquear inputs ocultos una vez revelado
+      const atkInput = document.getElementById('approx-p-atk');
+      const defInput = document.getElementById('approx-p-def');
+      atkInput.disabled = true;
+      defInput.disabled = true;
+
+      const { question, attackerNum, defenderNum, ship } = gameState.activeChallenge;
+      const attackerName = gameState.players[attackerNum].name;
+      const defenderName = gameState.players[defenderNum].name;
+      const real = question.answer;
+
+      const diffAtk = Math.abs(real - numAtk);
+      const diffDef = Math.abs(real - numDef);
+
+      // En caso de empate exacto de distancia, gana el atacante
+      const attackerWon = diffAtk <= diffDef;
+      const isFinalStep = (ship.progress + 1) >= ship.size;
+      const continueLabel = attackerWon
+        ? (isFinalStep ? 'HUNDIR BARCO Y SUMAR PUNTOS >>' : 'GUARDAR PASO Y CONTINUAR >>')
+        : 'APLICAR FALLO Y CONTINUAR >>';
+
+      const revealBox = document.getElementById('approx-reveal-area');
+      revealBox.classList.remove('hidden');
+      revealBox.innerHTML = `
+        <div class="bg-[#081b3b] border-2 border-[#39ff14] p-3 rounded mb-4">
+          <div class="font-pixel text-[10px] sm:text-xs text-[#39ff14] mb-1">DATO REAL OFICIAL</div>
+          <div class="font-pixel text-2xl sm:text-4xl text-white drop-shadow-[0_2px_0_#000]">${real} ${question.unit.toUpperCase()}</div>
+          ${question.hint ? `<div class="text-xs text-[#4cc9f0] mt-1.5 font-semibold">${question.hint}</div>` : ''}
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 text-xs sm:text-sm border-t border-gray-700 pt-3">
+          <div class="p-2.5 rounded border ${attackerWon ? 'border-[#39ff14] bg-[#39ff14]/10' : 'border-gray-700 bg-black/40'}">
+            <span class="text-[#f5c518] font-bold block mb-1">${attackerName} (Ataca)</span>
+            <span class="text-white font-pixel text-lg sm:text-xl">${numAtk}</span>
+            <span class="block text-gray-300 text-xs mt-1">Diferencia: <strong>${diffAtk}</strong></span>
+          </div>
+          <div class="p-2.5 rounded border ${!attackerWon ? 'border-[#39ff14] bg-[#39ff14]/10' : 'border-gray-700 bg-black/40'}">
+            <span class="text-[#4cc9f0] font-bold block mb-1">${defenderName} (Defiende)</span>
+            <span class="text-white font-pixel text-lg sm:text-xl">${numDef}</span>
+            <span class="block text-gray-300 text-xs mt-1">Diferencia: <strong>${diffDef}</strong></span>
+          </div>
+        </div>
+
+        <div class="mt-4 font-pixel text-xs sm:text-sm ${attackerWon ? 'text-[#39ff14]' : 'text-red-400'}">
+          ${attackerWon
+            ? `✅ ¡MÁS CERCA ${attackerName}! GANA EL DUELO`
+            : `❌ ¡SE SALVÓ ${defenderName}! ESTUVO MÁS CERCA`}
+        </div>
+      `;
+
+      document.getElementById('approx-actions').innerHTML = `
+        <button onclick="resolveChallenge(${attackerWon})" class="btn-gold text-xs px-6 sm:px-8 py-3.5 rounded cursor-pointer">
+          ${continueLabel}
+        </button>
+      `;
+    }
+
+    function resolveMultipleChoice(selectedIndex) {
+      stopQuestionTimer();
+      const { question, ship } = gameState.activeChallenge;
+      const isCorrect = selectedIndex === question.correctIndex;
+      const correctOptionText = question.options[question.correctIndex];
+      const correctLetter = ['A', 'B', 'C', 'D'][question.correctIndex];
+
+      // Bloquear todos los botones y marcar visualmente correcta / incorrecta
+      const allBtns = document.querySelectorAll('.mc-option-btn');
+      allBtns.forEach((btn, idx) => {
+        btn.disabled = true;
+        btn.classList.remove('cursor-pointer', 'hover:bg-[#113063]');
+        btn.classList.add('cursor-default');
+
+        if (idx === question.correctIndex) {
+          btn.style.backgroundColor = '#14532d';
+          btn.style.borderColor = '#39ff14';
+          btn.style.boxShadow = '0 0 16px rgba(57, 255, 20, 0.45)';
+        } else if (idx === selectedIndex && !isCorrect) {
+          btn.style.backgroundColor = '#7f1d1d';
+          btn.style.borderColor = '#ff3131';
+        } else {
+          btn.style.opacity = '0.45';
+        }
+      });
+
+      const isFinalStep = (ship.progress + 1) >= ship.size;
+      const btnText = isCorrect
+        ? (isFinalStep ? 'HUNDIR BARCO Y SUMAR PUNTOS >>' : 'SIGUIENTE PASO >>')
+        : 'CONTINUAR >>';
+
+      const revealBox = document.getElementById('mc-reveal-box');
+      revealBox.classList.remove('hidden');
+      revealBox.style.borderColor = isCorrect ? '#39ff14' : '#ff3131';
+      revealBox.innerHTML = `
+        <div class="font-pixel text-xs sm:text-sm ${isCorrect ? 'text-[#39ff14]' : 'text-[#ff3131]'} mb-2">
+          ${isCorrect ? '✅ ¡RESPUESTA CORRECTA!' : '❌ ¡RESPUESTA INCORRECTA!'}
+        </div>
+        <div class="bg-[#081b3b] border border-[#f5c518]/60 p-3 rounded mb-3">
+          <div class="font-pixel text-[9px] text-[#f5c518] mb-1">DATO / RESPUESTA CORRECTA:</div>
+          <div class="text-base sm:text-lg font-bold text-white">
+            [${correctLetter}] ${correctOptionText}
+          </div>
+          ${question.explanation ? `<p class="text-xs sm:text-sm text-gray-300 mt-1.5">${question.explanation}</p>` : ''}
+        </div>
+        <button onclick="resolveChallenge(${isCorrect})" class="btn-gold text-xs px-6 sm:px-8 py-3.5 rounded cursor-pointer">
+          ${btnText}
+        </button>
+      `;
+    }
+
+    function resolveChallenge(attackerSucceeded) {
+      stopQuestionTimer();
+      document.getElementById('modal-challenge').classList.add('hidden');
+
+      const { ship, coord, attackerNum, defenderNum } = gameState.activeChallenge;
+      const attacker = gameState.players[attackerNum];
+      const defender = gameState.players[defenderNum];
+      const spec = SHIP_SPECS[ship.type];
+
+      gameState.isLocked = true;
+
+      if (attackerSucceeded) {
+        ship.progress++;
+
+        // ¿Se hundió completo?
+        if (ship.progress >= ship.size) {
+          ship.status = 'sunk';
+          attacker.score += spec.atkPts;
+          attacker.stats.sunk++;
+          updateHUD();
+          renderAttackBoard();
+          addLog(`🔥 ¡HUNDIDO! ${attacker.name} hundió un barco ${spec.name} en ${coord} (+${spec.atkPts} pts).`);
+
+          showResultBanner(
+            `¡BARCO ${spec.name} HUNDIDO! +${spec.atkPts} PTS`,
+            `Gran acierto de ${attacker.name}`,
+            '#39ff14',
+            () => {
+              if (!checkAllShipsResolved()) {
+                switchTurn();
+              }
+            }
+          );
+        } else {
+          // Progreso guardado en barco Mediano o Grande
+          ship.status = 'in_progress';
+          updateHUD();
+          renderAttackBoard();
+          addLog(`⚡ ${attacker.name} avanzó en barco ${spec.name} (${coord}): progreso guardado ${ship.progress}/${ship.size}.`);
+
+          showResultBanner(
+            `¡PASO COMPLETADO! (${ship.progress}/${ship.size})`,
+            `Progreso guardado en ${coord}. Turno de ${defender.name}`,
+            '#f5c518',
+            () => {
+              switchTurn();
+            }
+          );
+        }
+      } else {
+        // Falló el atacante
+        ship.failures++;
+        const attemptsLeft = 3 - ship.failures;
+
+        if (attemptsLeft <= 0) {
+          // 3er fallo acumulado -> Barco DEFENDIDO
+          ship.status = 'defended';
+          defender.score += spec.defPts;
+          defender.stats.defended++;
+          updateHUD();
+          renderAttackBoard();
+          addLog(`🛡️ ¡DEFENDIDO! ${defender.name} salvó su barco ${spec.name} tras 3 fallos (+${spec.defPts} pts).`);
+
+          showResultBanner(
+            `¡BARCO DEFENDIDO! +${spec.defPts} PTS PARA ${defender.name}`,
+            `Resistió los 3 intentos en ${coord}`,
+            '#ff3131',
+            () => {
+              if (!checkAllShipsResolved()) {
+                switchTurn();
+              }
+            }
+          );
+        } else {
+          // Quedan intentos (Banner idéntico a Captura 3)
+          updateHUD();
+          renderAttackBoard();
+          const intentoText = attemptsLeft === 1 ? 'QUEDA 1 INTENTO' : `QUEDAN ${attemptsLeft} INTENTOS`;
+          addLog(`❌ ${attacker.name} falló en barco ${spec.name} (${coord}). ${intentoText}.`);
+
+          showResultBanner(
+            `¡FALLASTE! ${intentoText}`,
+            `El progreso (${ship.progress}/${ship.size}) sigue guardado`,
+            '#f5c518',
+            () => {
+              switchTurn();
+            }
+          );
+        }
+      }
+    }
+
+    function showResultBanner(mainText, subText, colorHex, onComplete) {
+      const banner = document.getElementById('result-banner');
+      const box = document.getElementById('result-banner-box');
+      const textEl = document.getElementById('result-banner-text');
+      const subEl = document.getElementById('result-banner-sub');
+
+      textEl.textContent = mainText;
+      textEl.style.color = colorHex;
+      box.style.borderColor = colorHex;
+      subEl.textContent = subText;
+
+      banner.classList.remove('hidden');
+
+      setTimeout(() => {
+        banner.classList.add('hidden');
+        if (onComplete) onComplete();
+      }, 2100);
+    }
+
+    function addLog(text) {
+      const logEl = document.getElementById('match-log');
+      if (logEl.children.length === 1 && logEl.children[0].textContent.includes('Esperando')) {
+        logEl.innerHTML = '';
+      }
+      const line = document.createElement('div');
+      line.className = 'border-b border-gray-800 pb-1 text-gray-200';
+      line.textContent = text;
+      logEl.prepend(line);
+    }
+
+    /* ==========================================================================
+       MODAL: VER MI PROPIA FLOTA
+       ========================================================================== */
+    function toggleOwnFleetModal() {
+      const modal = document.getElementById('modal-own-fleet');
+      if (!modal.classList.contains('hidden')) {
+        modal.classList.add('hidden');
+        return;
+      }
+
+      const currentPlayer = gameState.players[gameState.currentTurn];
+      document.getElementById('own-fleet-title').textContent = `FLOTA DE ${currentPlayer.name}`;
+
+      const grid = document.getElementById('own-fleet-grid');
+      grid.innerHTML = '';
+
+      for (let r = 1; r <= ROWS; r++) {
+        const rLab = document.createElement('div');
+        rLab.className = 'flex items-center justify-center font-pixel text-[10px] text-[#f5c518] pr-1';
+        rLab.textContent = r;
+        grid.appendChild(rLab);
+
+        for (let c = 0; c < COLS_COUNT; c++) {
+          const coord = `${COLS[c]}${r}`;
+          const ship = getShipAtCoord(currentPlayer.ships, coord);
+          const cell = document.createElement('div');
+          cell.className = 'w-9 h-9 sm:w-11 sm:h-11 bg-[#2374b5] border border-[#134673] flex items-center justify-center';
+
+          if (ship) {
+            let color = 'bg-gray-100';
+            if (ship.status === 'in_progress') color = 'bg-[#f5c518]';
+            if (ship.status === 'sunk') color = 'bg-[#39ff14]';
+            if (ship.status === 'defended') color = 'bg-red-600';
+
+            cell.innerHTML = `<div class="w-4/5 h-4/5 ${color} border border-black rounded-sm flex items-center justify-center font-pixel text-[8px] text-black">${ship.size}</div>`;
+          }
+          grid.appendChild(cell);
+        }
+      }
+
+      modal.classList.remove('hidden');
+    }
+
+    /* ==========================================================================
+       FIN DE PARTIDA Y REVANCHA
+       ========================================================================== */
+    function checkAllShipsResolved() {
+      const p1Resolved = gameState.players[1].ships.every(s => s.status === 'sunk' || s.status === 'defended');
+      const p2Resolved = gameState.players[2].ships.every(s => s.status === 'sunk' || s.status === 'defended');
+
+      if (p1Resolved || p2Resolved) {
+        endMatch('¡FLOTA COMPLETA RESUELTA!');
+        return true;
+      }
+      return false;
+    }
+
+    function confirmEndMatch() {
+      endMatch('PARTIDO FINALIZADO MANUALMENTE');
+    }
+
+    function endMatch(reason) {
+      if (gameState.matchTimerInterval) clearInterval(gameState.matchTimerInterval);
+      stopQuestionTimer();
+
+      const p1 = gameState.players[1];
+      const p2 = gameState.players[2];
+
+      document.getElementById('gameover-reason').textContent = reason;
+      document.getElementById('final-p1-name').textContent = p1.name;
+      document.getElementById('final-p1-score').textContent = p1.score;
+      document.getElementById('final-p1-stats').textContent = `Hundidos: ${p1.stats.sunk} | Defendidos: ${p1.stats.defended}`;
+
+      document.getElementById('final-p2-name').textContent = p2.name;
+      document.getElementById('final-p2-score').textContent = p2.score;
+      document.getElementById('final-p2-stats').textContent = `Hundidos: ${p2.stats.sunk} | Defendidos: ${p2.stats.defended}`;
+
+      const winnerEl = document.getElementById('gameover-winner');
+      if (p1.score > p2.score) {
+        winnerEl.textContent = `🏆 ¡CAMPEÓN: ${p1.name}!`;
+        winnerEl.style.color = '#4cc9f0';
+      } else if (p2.score > p1.score) {
+        winnerEl.textContent = `🏆 ¡CAMPEÓN: ${p2.name}!`;
+        winnerEl.style.color = '#f5c518';
+      } else {
+        winnerEl.textContent = '🤝 ¡EMPATE EN EL MARCADOR!';
+        winnerEl.style.color = '#39ff14';
+      }
+
+      showScreen('screen-gameover');
+    }
+
+    function resetToSetup() {
+      showScreen('screen-setup');
+    }
+  </script>
+</body>
+</html>
